@@ -56,8 +56,8 @@ The code charges every trade a **round-trip cost** (`--cost`, default 0.10%)
 to cover spread + slippage + fees. That sounds tiny. It isn't: if your whole
 account goes in and out of the market every day, you pay 0.10% about 250 times
 a year, and costs alone shrink the account by roughly 22% a year
-(0.999^250 ≈ 0.78). The model has to earn more than 0.10% per trade on
-average just to stand still.
+(0.999^250 ≈ 0.78). Trade once a week and it's 52 times: about 5% a year
+(0.999^52 ≈ 0.95). Trading less often is the cheapest edge there is.
 
 ## 5. Why most day traders lose
 
@@ -107,15 +107,48 @@ Code: `stocktracker/model.py`, `stocktracker/backtest.py`.
 model loses like everyone else; on data with a planted pattern it finds it.
 That's the whole game: is there a real pattern, and is it bigger than costs?
 
-## 8. Paper trading: the step people skip
+## 8. The weekly plan: trade once a week, max 5 stocks
+
+Two ways to do it (run `python -m stocktracker compare` to test both):
+
+| | weekly-1day | weekly-swing (default) |
+|---|---|---|
+| Buy | Monday open | Monday open |
+| Sell | Monday close | Friday close |
+| Overnight risk | none | 4 nights |
+| Cost drag per year | ~5% | ~5% |
+| Type | day trading | swing trading |
+
+**Overnight risk**: holding through the night means news can move the price
+before you can react, and the stock opens with a **gap**. Biggest cause:
+**earnings reports** (companies post quarterly results, usually before the open
+or after the close). A stock can jump or drop 5-10% overnight on earnings.
+Check each pick's next earnings date before (paper) buying it.
+
+**Why 5 stocks and not 1**: **diversification**. One bad stock (a surprise
+earnings miss) hurts a 5-stock week far less than a 1-stock week. Equal money
+in each.
+
+**The catch: small samples.** 5 trades a week is ~250 trades a year, but
+they're all decided on the same day, so they move together. Effectively you
+get ~52 independent "bets" a year. A model can look great for months by luck
+(the demo's pure-noise world sometimes shows this). You need **years** of
+weekly results, backtest plus paper, before the numbers mean much.
+
+**How to place the trades without watching the screen** (you're at work on
+Monday): orders can be set the night before.
+- Buy: a **market-on-open** order, or a **limit order** entered before 9:30, takes part in the opening auction.
+- Sell: a **market-on-close** order, or a sell order placed Friday afternoon (a 5-minute break at work).
+- Not every broker offers on-open/on-close orders for TSX stocks; check yours. Never use a plain market order on a thin stock.
+
+## 9. Paper trading: the step people skip
 
 A backtest is a story about the past. **Paper trading** tests the future:
-every evening run `watchlist`, every next evening run `fetch` then
-`paper-update`. After ~100+ trades (about 2 months at 3 a day) you'll know
-much more than any backtest can tell you. If paper results are clearly worse
-than the backtest, the backtest was lying.
+every Friday evening run `fetch` then `watchlist`; the next Friday run `fetch`
+then `paper-update`. Give it at least 6 months (~130 trades). If paper results
+are clearly worse than the backtest, the backtest was lying.
 
-## 9. Rules for you (international student in Canada)
+## 10. Rules for you (international student in Canada)
 
 *General information, not legal or tax advice. Confirm with a professional.*
 
@@ -125,6 +158,8 @@ than the backtest, the backtest was lying.
 - **Taxes**: you file a Canadian return. All trading gains/losses go on it.
 - **Before trading real money**: ask an international student advisor at your school, or a regulated Canadian immigration consultant / lawyer, about your specific permit conditions. Your study permit's printed conditions are what count.
 
-Safe path while you study: **build + paper-trade this freely**; with real
-money, keep to occasional, long-term investing until you have clear advice or
-a different status.
+- **Once a week with up to 5 stocks is much lower risk than daily day trading.** The CRA looks at things like how often you trade, how long you hold, how much time you spend, and whether you borrow (margin). Few trades, week-long holds, little time and no margin all point toward personal investing rather than a business. It's still a judgement call, not a guarantee.
+
+Safe path while you study: **build + paper-trade this freely**. Before using
+real money, even weekly, get a quick answer from an advisor, keep it small,
+use no margin, and keep records of every trade for your tax return.

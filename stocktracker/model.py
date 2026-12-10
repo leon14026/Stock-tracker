@@ -38,13 +38,13 @@ def make_model(seed: int = 0) -> HistGradientBoostingClassifier:
 
 
 def walk_forward(data: pd.DataFrame, min_train_days: int = 500,
-                 step_days: int = 21) -> pd.DataFrame:
+                 step_days: int = 21, hold_days: int = 1) -> pd.DataFrame:
     """Out-of-sample predictions for every day after the first min_train_days.
 
-    Row for date t is predicted by a model trained only on rows dated < the
-    start of t's test block. A row dated d has a target from day d+1, which is
-    known by the close of d+1, so training on rows < block start never uses
-    information from inside the block.
+    A row dated d has a target that finishes at the close hold_days trading
+    days later. When we stand at the close of the first test day, only rows
+    whose trade has already finished are known, so training stops
+    (hold_days - 1) rows earlier. That gap is called an "embargo".
     """
     labelled = data.dropna(subset=[TARGET])
     dates = labelled.index.get_level_values("Date").unique().sort_values()
@@ -54,8 +54,9 @@ def walk_forward(data: pd.DataFrame, min_train_days: int = 500,
     out = []
     for start in range(min_train_days, len(dates), step_days):
         train_end, test_end = dates[start], dates[min(start + step_days, len(dates)) - 1]
+        train_cut = dates[start - (hold_days - 1)]
         d = labelled.index.get_level_values("Date")
-        train = labelled[d < train_end]
+        train = labelled[d < train_cut]
         test = labelled[(d >= train_end) & (d <= test_end)]
         model = make_model().fit(train[FEATURES], train[TARGET])
         pred = test[[TARGET, TARGET_RET]].copy()

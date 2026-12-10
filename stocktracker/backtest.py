@@ -1,10 +1,13 @@
-"""Backtest: replay history as if you had followed the model every day.
+"""Backtest: replay history as if you had followed the model.
 
-Each day: take the model's top N stocks (above a minimum probability), buy
-each at the next open with equal money, sell at that day's close, pay costs.
-Then compare with a dumb baseline: buy EVERY stock in the universe at the open
-and sell at the close. If the model can't beat the baseline after costs, it
-has no edge, however clever it looks.
+Each signal day: take the model's top N stocks (above a minimum probability),
+buy each at the next open with equal money, sell at the close hold_days
+trading days later, pay costs. Then compare with a dumb baseline: buy EVERY
+stock in the universe the same way. If the model can't beat the baseline
+after costs, it has no edge, however clever it looks.
+
+weekly=True  only trade once a week: decide after the last close of each
+             week (usually Friday), enter at the next open (usually Monday).
 """
 
 from __future__ import annotations
@@ -15,43 +18,56 @@ import pandas as pd
 from .features import TARGET_RET
 
 
-def _stats(daily: pd.Series, trades: pd.Series, cost: float) -> dict:
-    equity = (1 + daily).cumprod()
+def weekly_signal_dates(dates: pd.DatetimeIndex) -> pd.DatetimeIndex:
+    """Last trading day of each calendar week (Friday, or Thursday if Friday
+    is a holiday, and so on)."""
+    s = pd.Series(dates, index=dates)
+    return pd.DatetimeIndex(s.groupby(dates.to_period("W-FRI")).max().values)
+
+
+def _stats(period: pd.Series, trades: pd.Series, cost: float, per_year: int) -> dict:
+    equity = (1 + period).cumprod()
     dd = equity / equity.cummax() - 1
-    sd = daily.std()
+    sd = period.std()
     return {
-        "days": int(len(daily)),
-        "days_traded": int((daily != 0).sum()),
+        "periods": int(len(period)),
+        "periods_traded": int((period != 0).sum()),
         "trades": int(len(trades)),
         "win_rate": float((trades > cost).mean()) if len(trades) else float("nan"),
         "avg_net_per_trade_%": float((trades - cost).mean() * 100) if len(trades) else float("nan"),
         "total_return_%": float((equity.iloc[-1] - 1) * 100) if len(equity) else 0.0,
-        "sharpe": float(daily.mean() / sd * np.sqrt(252)) if sd and sd > 0 else float("nan"),
+        "sharpe": float(period.mean() / sd * np.sqrt(per_year)) if sd and sd > 0 else float("nan"),
         "max_drawdown_%": float(dd.min() * 100) if len(dd) else 0.0,
     }
 
 
 def run(preds: pd.DataFrame, top_n: int = 3, min_prob: float = 0.5,
-        cost: float = 0.001) -> tuple[dict, dict, pd.DataFrame]:
-    """Returns (model_stats, baseline_stats, daily_returns_table).
+        cost: float = 0.001, weekly: bool = False) -> tuple[dict, dict, pd.DataFrame]:
+    """Returns (model_stats, baseline_stats, per_period_returns_table).
 
     cost is charged per round trip (buy + sell) on every position.
     """
     p = preds.dropna(subset=[TARGET_RET])
-    daily_model, daily_base, picked = {}, {}, []
+    dates = p.index.get_level_values("Date")
+    if weekly:
+        p = p[dates.isin(weekly_signal_dates(dates.unique()))]
+    per_year = 52 if weekly else 252
+
+    model_ret, base_ret, picked, base_trades = {}, {}, [], []
     for date, day in p.groupby(level="Date"):
-        daily_base[date] = day[TARGET_RET].mean() - cost
+        base_ret[date] = day[TARGET_RET].mean() - cost
+        base_trades.append(day[TARGET_RET])
         top = day[day["prob"] >= min_prob].nlargest(top_n, "prob")
         if len(top):
-            daily_model[date] = top[TARGET_RET].mean() - cost
+            model_ret[date] = top[TARGET_RET].mean() - cost
             picked.append(top[TARGET_RET])
         else:
-            daily_model[date] = 0.0  # sit in cash
-    dm, db = pd.Series(daily_model).sort_index(), pd.Series(daily_base).sort_index()
+            model_ret[date] = 0.0  # sit in cash
+    dm, db = pd.Series(model_ret).sort_index(), pd.Series(base_ret).sort_index()
     trades = pd.concat(picked) if picked else pd.Series(dtype=float)
-    base_trades = p[TARGET_RET]
     table = pd.DataFrame({"model": dm, "baseline_all": db})
-    return _stats(dm, trades, cost), _stats(db, base_trades, cost), table
+    return (_stats(dm, trades, cost, per_year),
+            _stats(db, pd.concat(base_trades), cost, per_year), table)
 
 
 def format_report(model_stats: dict, base_stats: dict, auc_value: float) -> str:
