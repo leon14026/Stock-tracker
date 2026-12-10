@@ -36,6 +36,7 @@ from .config import ROOT
 CACHE_DIR = ROOT / "reports" / "forecasts"
 VENDOR = ROOT / "vendor"
 LOOKBACK = 256          # trading days of history given to each model
+LOOKBACKS = {"kronos": 128}   # Kronos is autoregressive and slow on CPU: shorter history
 HORIZON = 5             # forecast 5 days ahead (covers hold 1 and hold 5)
 COST = 0.001
 
@@ -154,7 +155,7 @@ def _kronos() -> Callable:
         yts = [pd.Series(pd.bdate_range(hist[t].index[-1] + pd.offsets.BDay(1), periods=HORIZON))
                for t in names]
         preds = predictor.predict_batch(dfs, xts, yts, pred_len=HORIZON, T=1.0, top_p=0.9,
-                                        sample_count=4, verbose=False)
+                                        sample_count=1, verbose=False)
         out = {}
         for t, p in zip(names, preds):
             close = hist[t]["Close"]
@@ -200,12 +201,13 @@ def update(name: str, bars: dict[str, pd.DataFrame], start: pd.Timestamp,
         log(f"{name}: cache complete ({len(done)} days)")
         return 0
     runner = runner or LOADERS[name]()
+    lookback = LOOKBACKS.get(name, LOOKBACK)
     t0, rows, n = time.time(), [], 0
     for d in todo:
         hist = {}
         for t, b in bars.items():
-            h = b.loc[:d].tail(LOOKBACK)
-            if len(h) == LOOKBACK and h.index[-1] == d and not h.isna().any().any():
+            h = b.loc[:d].tail(lookback)
+            if len(h) == lookback and h.index[-1] == d and not h.isna().any().any():
                 hist[t] = h
         if hist:
             for t, (p1, p5) in runner(hist).items():

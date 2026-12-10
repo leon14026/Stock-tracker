@@ -31,8 +31,8 @@
   ],
   "featured_model": "gbm",
   "foundation_models": [
-    "kronos",
-    "chronos"
+    "chronos",
+    "kronos"
   ],
   "trackers": {
     "AIEQ": "AI picks built on IBM Watson (US, in USD)",

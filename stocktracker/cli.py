@@ -167,10 +167,15 @@ def cmd_forecast(a):
         dates = proj.dataset(1).index.get_level_values("Date").unique().sort_values()
         start = dates[min(s["min_train_days"], len(dates) - 1)]
     names = a.models or s.get("foundation_models", [])
-    budget = (a.minutes or s.get("forecast_budget_minutes", 25)) * 60 / max(len(names), 1)
-    for name in names:
+    import time
+    total = (a.minutes or s.get("forecast_budget_minutes", 25)) * 60
+    t0 = time.time()
+    for i, name in enumerate(names):
+        # split what's left of the budget over the models still to run, so a
+        # model with nothing to backfill hands its time to the next one
+        budget = (total - (time.time() - t0)) / (len(names) - i)
         try:
-            foundation.update(name, proj.bars, start, budget_s=budget)
+            foundation.update(name, proj.bars, start, budget_s=max(budget, 60))
         except Exception as e:  # missing torch, download failure...
             print(f"{name}: skipped ({type(e).__name__}: {e})")
 
