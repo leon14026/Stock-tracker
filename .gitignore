@@ -3,5 +3,7 @@ __pycache__/
 .venv/
 .pytest_cache/
 data/
-reports/
-paper_trades.csv
+site/
+reports/*
+!reports/leaderboard.json
+!reports/final_test.json

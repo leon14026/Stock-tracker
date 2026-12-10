@@ -59,3 +59,38 @@ def test_hold_days_target():
     t = df.index[10]
     expected = df["Close"].iloc[15] / df["Open"].iloc[11] - 1
     assert abs(ds.loc[(t, "SYN00.TO"), features.TARGET_RET] - expected) < 1e-12
+
+
+# ---- model zoo, holdout, paper trading, site ---------------------------------
+
+import pandas as pd
+import pytest
+
+from stocktracker import models, paper
+
+
+@pytest.mark.parametrize("name", list(models.DESCRIPTIONS))
+def test_every_model_runs(name):
+    bars, mkt = synthetic.make_bars(n_tickers=6, n_days=400, seed=3)
+    ds = features.build_dataset(bars, mkt)
+    preds = model.walk_forward(ds, min_train_days=250, step_days=63, model_name=name)
+    assert preds["prob"].between(0, 1).all()
+
+
+def test_holdout_is_cut_cleanly():
+    bars, mkt = synthetic.make_bars(n_tickers=3, n_days=300, seed=3)
+    ds = features.build_dataset(bars, mkt, hold_days=5)
+    cut = bars["SYN00.TO"].index[250]
+    dev = model.dev_only(ds, cut, hold_days=5)
+    d = dev.index.get_level_values("Date")
+    assert d.max() < cut
+    labelled = dev.dropna(subset=[features.TARGET]).index.get_level_values("Date")
+    days = d.unique().sort_values()
+    assert labelled.max() == days[-6]          # last 5 days' trades end in the holdout
+
+
+def test_paper_logs_only_before_next_open():
+    fri = pd.Timestamp("2026-12-04")
+    assert paper.can_still_enter(fri, pd.Timestamp("2026-12-04 18:00"))
+    assert paper.can_still_enter(fri, pd.Timestamp("2026-12-07 09:00"))
+    assert not paper.can_still_enter(fri, pd.Timestamp("2026-12-07 10:00"))

@@ -70,6 +70,13 @@ def run(preds: pd.DataFrame, top_n: int = 3, min_prob: float = 0.5,
             _stats(db, pd.concat(base_trades), cost, per_year), table)
 
 
+def buy_and_hold(market: pd.DataFrame, dates: pd.DatetimeIndex) -> pd.Series:
+    """Equity curve of simply holding the XIU index fund (the TSX 60
+    'tracker') over the same dates. Starts at 1.0."""
+    close = market["Close"].reindex(dates, method="ffill")
+    return close / close.iloc[0]
+
+
 def format_report(model_stats: dict, base_stats: dict, auc_value: float) -> str:
     rows = [f"{'metric':<22}{'model':>12}{'buy-all':>12}"]
     for k in model_stats:

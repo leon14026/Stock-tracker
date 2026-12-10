@@ -40,7 +40,17 @@ def _cache_path(ticker: str) -> Path:
     return DATA_DIR / f"{ticker.replace('.', '_')}.csv"
 
 
-def fetch(tickers: list[str], years: int = 6) -> list[str]:
+def drop_unfinished_day(df: pd.DataFrame, now: pd.Timestamp | None = None) -> pd.DataFrame:
+    """During market hours Yahoo returns today's bar so far. Its 'close' is
+    just the latest price, so using it would poison features and targets.
+    Drop today's bar until 16:30 Toronto time."""
+    now = now or pd.Timestamp.now(tz="America/Toronto")
+    if len(df) and df.index[-1].date() == now.date() and (now.hour, now.minute) < (16, 30):
+        return df.iloc[:-1]
+    return df
+
+
+def fetch(tickers: list[str], years: int = 8) -> list[str]:
     """Download daily bars for each ticker (plus the market ETF) and cache them.
 
     Returns the tickers that failed so you can fix the universe file.
@@ -70,6 +80,7 @@ def fetch(tickers: list[str], years: int = 6) -> list[str]:
         df = df[COLUMNS].dropna()
         df.index = pd.to_datetime(df.index).tz_localize(None)
         df.index.name = "Date"
+        df = drop_unfinished_day(df)
         df.to_csv(_cache_path(ticker))
         print(f"  {ticker}: {len(df)} days, last {df.index[-1].date()}")
     return failed

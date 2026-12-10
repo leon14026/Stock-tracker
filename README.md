@@ -1,80 +1,93 @@
-# Stock-tracker
+# Stock-tracker · TSX Model Lab
 
-A learning project: a machine-learning **day-trading watchlist for the Toronto
-Stock Exchange (TSX)**, built to be tested honestly and **paper-traded** (fake
-money) before anyone trusts it.
+**Can machine learning beat the Toronto Stock Exchange?** This project runs
+three common ML models and three simple rules against each other, under the
+same rules and the same costs, and scores them against two baselines: buying
+every stock, and just holding the TSX 60 index fund (XIU).
 
-**The plan: trade once a week, at most 5 stocks.** After Friday's close it
-scores ~45 large TSX stocks and answers:
+**Live scoreboard:** https://leon14026.github.io/Stock-tracker/
+(rebuilt automatically after every TSX close by GitHub Actions)
 
-> "Using only what we know now, how likely is this stock to rise between
-> Monday's open and the exit, by more than trading costs?"
+New to stocks? Read **[LEARN.md](LEARN.md)**. It explains every idea the code
+uses, in order.
 
-The exit is Friday's close by default (a weekly swing trade), or Monday's
-close with `--hold-days 1` (one day-trade session a week). `--daily` switches
-to classic every-day day trading, for comparison.
-
-New to stocks? Read **[LEARN.md](LEARN.md)** first. It explains every idea the
-code uses, in order.
-
-> **Not financial advice.** This is an educational tool. Most day traders lose
+> **Not financial advice.** Paper trading only. Most active traders lose
 > money, and a good backtest does not mean future profit.
 
-## Setup
+## What gets compared
+
+| | Strategy | Idea |
+|---|---|---|
+| ML | `gbm` gradient-boosted trees | many small trees, each fixing the last one's errors |
+| ML | `rf` random forest | many trees on random slices of data, averaged |
+| ML | `logreg` logistic regression | weighted sum of features; the simple reality check |
+| Rule | `momentum` | buy last week's winners |
+| Rule | `reversal` | buy yesterday's losers |
+| Rule | `random` | random picks: anything that can't beat this has no skill |
+
+Each under three trading styles (`config/settings.json`):
+
+| Style | When | Picks | Exit |
+|---|---|---|---|
+| `daily` | every day | top 3 | same-day close |
+| `weekly-1day` | after Friday's close | top 5 | Monday close |
+| `weekly-swing` | after Friday's close | top 5 | Friday close |
+
+## How it stays honest
+
+- **No look-ahead.** Features only use data up to the decision day (tested).
+- **Walk-forward testing.** Train on the past, test on the next block, retrain, repeat. Never shuffled k-fold.
+- **Embargo.** Multi-day trades that haven't finished yet are kept out of training.
+- **Costs on every trade.** 0.10% round trip by default.
+- **Locked holdout.** Everything from **2025-12-01** is hidden from tuning and tested exactly once (`final-test`).
+- **Live paper trading.** Every model's picks are logged before the next open and scored afterwards, in `paper/<style>.csv`.
+- **Sanity tests.** On pure random data nothing wins; on data with a planted pattern the models find it.
+
+## Run it yourself
 
 ```bash
 git clone https://github.com/leon14026/Stock-tracker.git
 cd Stock-tracker
-python -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
+python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
+
+python -m stocktracker demo          # offline, on fake data
+python -m stocktracker fetch         # 8 years of daily TSX prices
+python -m stocktracker compare       # leaderboard: every model x style, before the holdout
+python -m stocktracker backtest --style daily --model rf --importance
+python -m stocktracker watchlist --style weekly-swing --model gbm
+python -m stocktracker paper-run     # fill finished paper trades, log new picks
+python -m stocktracker paper-report
+python -m stocktracker build-site    # writes site/index.html
+python -m stocktracker final-test    # the locked holdout. Once. Seriously.
+python -m pytest -q
 ```
 
-## Use
+## Layout
 
-```bash
-python -m stocktracker demo          # offline: see the model on fake data first
-python -m stocktracker fetch         # download ~6 years of daily TSX prices
-python -m stocktracker compare       # daily vs weekly-1day vs weekly-swing, side by side
-python -m stocktracker backtest      # detailed test of the weekly plan vs "buy everything"
-python -m stocktracker backtest --importance   # + which features matter
+| File | Role |
+|---|---|
+| `stocktracker/data.py` | Yahoo Finance download + cache (drops today's unfinished bar) |
+| `stocktracker/features.py` | 23 features + the target (next open to exit close) |
+| `stocktracker/models.py` | The model zoo |
+| `stocktracker/model.py` | Walk-forward, embargo, holdout cut |
+| `stocktracker/backtest.py` | Trade replay, costs, stats, XIU benchmark |
+| `stocktracker/evaluate.py` | Leaderboard across models and styles |
+| `stocktracker/paper.py` | Live paper-trading logs |
+| `stocktracker/site.py` | Static scoreboard site |
+| `.github/workflows/update.yml` | Daily automation + GitHub Pages deploy |
 
-# Every Friday evening (or weekend):
-python -m stocktracker fetch
-python -m stocktracker watchlist     # this week's top 5, logged as paper trades
-# The following Friday evening:
-python -m stocktracker fetch
-python -m stocktracker paper-update  # fill in how last week's picks did
-```
+## Automation
 
-Useful options: `--hold-days 1` (sell Monday close), `--top-n 3`,
-`--min-prob 0.55`, `--cost 0.002` (0.20% per round trip), `--daily`.
-Edit `config/universe.txt` to change the stocks.
+`.github/workflows/update.yml` runs Mon-Fri at 22:30 UTC (after the 4 p.m.
+ET close): fetch prices, update paper trades, rebuild the leaderboard on
+Fridays, commit the logs, deploy the site. It can also be run from the
+Actions tab ("Run workflow"). Needs Settings > Pages > Source:
+**GitHub Actions**.
 
-Run the tests: `python -m pytest -q`
+## Ideas to try next
 
-## How it works
-
-| Step | File | What happens |
-|---|---|---|
-| Data | `stocktracker/data.py` | Daily Open/High/Low/Close/Volume from Yahoo Finance, cached in `data/` |
-| Features | `stocktracker/features.py` | 23 inputs: momentum, gaps, volatility, RSI, volume spikes, market context, ranks vs other stocks |
-| Model | `stocktracker/model.py` | Gradient-boosted trees, tested walk-forward (train on the past, test on the next month, repeat) |
-| Backtest | `stocktracker/backtest.py` | Top-N picks per signal day (weekly by default), buy at next open, sell at the exit close, minus costs, vs buying every stock |
-| Paper trading | `stocktracker/cli.py` | Logs each watchlist to `paper_trades.csv` and scores it against what really happened |
-
-The tests check that the code never peeks at future prices, that it finds
-**no** edge in pure random data, and that it **does** find a pattern planted in
-fake data.
-
-## Can an international student use this?
-
-Building and paper-trading it: yes, no restrictions. Trading real money: read
-the "Rules for you" section at the end of [LEARN.md](LEARN.md) first.
-
-## Roadmap ideas
-
-- Intraday (5-minute) bars for entries and exits inside the day
-- News/earnings-date features (avoid trading the day of earnings)
-- Position sizing and a stop-loss rule in the backtest
-- A small dashboard for the paper-trading record
+- More models: a small neural net, XGBoost/LightGBM, an ensemble of the three
+- Intraday (5-minute) bars for daily entries and exits
+- Earnings-date features (skip stocks reporting that week)
+- Position sizing and a stop-loss rule

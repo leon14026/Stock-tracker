@@ -109,7 +109,7 @@ That's the whole game: is there a real pattern, and is it bigger than costs?
 
 ## 8. The weekly plan: trade once a week, max 5 stocks
 
-Two ways to do it (run `python -m stocktracker compare` to test both):
+Two ways to do it (`python -m stocktracker compare` tests both, plus daily):
 
 | | weekly-1day | weekly-swing (default) |
 |---|---|---|
@@ -143,12 +143,36 @@ Monday): orders can be set the night before.
 
 ## 9. Paper trading: the step people skip
 
-A backtest is a story about the past. **Paper trading** tests the future:
-every Friday evening run `fetch` then `watchlist`; the next Friday run `fetch`
-then `paper-update`. Give it at least 6 months (~130 trades). If paper results
-are clearly worse than the backtest, the backtest was lying.
+A backtest is a story about the past. **Paper trading** tests the future.
+The GitHub Action does it for you after every close: every model's picks for
+every style go into `paper/<style>.csv` *before* the next open, and get scored
+once the trade finishes. (Locally: `paper-run`, then `paper-report`.)
 
-## 10. Rules for you (international student in Canada)
+The daily style gives ~60 trades a month, so a month tells you something about
+it. The weekly styles give ~20, so give them at least 6 months. If paper
+results are clearly worse than the backtest, the backtest was lying.
+
+## 10. Different ML ideas, and how to compare them fairly
+
+Code: `stocktracker/models.py`, `stocktracker/evaluate.py`.
+
+- **Logistic regression**: adds up the features with learned weights and squashes the total into a 0-1 probability. Can only learn straight-line relationships ("higher RSI = a bit less likely to rise").
+- **Random forest**: hundreds of decision trees ("if RSI > 70 and volume spiked, then..."), each trained on a random slice of the data, then averaged. Catches if/then patterns; averaging tames noise.
+- **Gradient boosting**: trees built one after another, each correcting the previous ones' mistakes. Usually the strongest on tables of numbers, and the easiest to overfit.
+- **Rules (momentum, reversal, random)**: no learning. They're the bar. If an ML model can't beat a one-line rule or random picks, its "intelligence" is noise.
+
+A fair comparison means the **same stocks, same days, same costs, same
+walk-forward schedule** for everyone. That's what `compare` does.
+
+**Overfitting, in one picture**: try enough models and settings on the same
+history and one will look brilliant by luck. That's why the most recent
+year (from 2025-12-01) is **locked**. Tune only on the older data with
+`compare`; when you're done, run `final-test` once. The site's "Did the
+backtest winners hold up?" table shows whether the backtest ranking survived.
+In the fake-data demo, the backtest's #1 model fell to last place on the
+holdout. That is overfitting, and it happens to professionals too.
+
+## 11. Rules for you (international student in Canada)
 
 *General information, not legal or tax advice. Confirm with a professional.*
 

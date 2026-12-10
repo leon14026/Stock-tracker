@@ -1,0 +1,90 @@
+# Runs after every TSX close (Mon-Fri): downloads prices, scores and logs
+# paper trades for every model, rebuilds the backtest leaderboard on Fridays,
+# commits the paper logs, and publishes the site to GitHub Pages.
+#
+# Repo settings needed once: Settings > Pages > Source: "GitHub Actions".
+
+name: Update scoreboard
+
+on:
+  schedule:
+    - cron: "30 22 * * 1-5"   # 22:30 UTC = 5:30 pm EST / 6:30 pm EDT
+  workflow_dispatch:
+    inputs:
+      rebuild_leaderboard:
+        description: "Rebuild the backtest leaderboard now"
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths: ["stocktracker/**", "config/**", ".github/workflows/**"]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: scoreboard
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install
+        run: pip install -r requirements.txt
+
+      - name: Download prices
+        run: python -m stocktracker fetch
+
+      - name: Paper trading (fill finished trades, log new picks)
+        run: python -m stocktracker paper-run
+
+      - name: Backtest leaderboard (Fridays, code changes, first run, or on request)
+        env:
+          EVENT: ${{ github.event_name }}
+          REBUILD: ${{ inputs.rebuild_leaderboard }}
+        run: |
+          if [ "$EVENT" = "push" ] || [ "$REBUILD" = "true" ] || \
+             [ ! -f reports/leaderboard.json ] || [ "$(date -u +%u)" = "5" ]; then
+            python -m stocktracker compare
+          else
+            echo "Leaderboard is rebuilt on Fridays; skipping."
+          fi
+
+      - name: Build site
+        run: python -m stocktracker build-site
+
+      - name: Commit paper logs and reports
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A paper reports 2>/dev/null || true
+          if git diff --cached --quiet; then echo "Nothing to commit"; else
+            git commit -m "Scoreboard update $(date -u +%Y-%m-%d)"
+            git pull --rebase --autostash && git push
+          fi
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: update
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
