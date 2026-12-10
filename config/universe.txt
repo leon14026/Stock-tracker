@@ -1,0 +1,69 @@
+# TSX tickers to scan. One per line. Yahoo Finance uses the ".TO" suffix for
+# the Toronto Stock Exchange. Lines starting with # are ignored.
+#
+# These are large, heavily traded companies. For day trading you want LIQUID
+# stocks (lots of shares change hands every day), so your buy and sell orders
+# fill near the price you see. Small, thinly traded stocks have wide
+# bid-ask spreads that eat any edge a model finds.
+#
+# Tickers do change (mergers, renames). If one fails to download, the fetch
+# step skips it and tells you; just delete or fix that line.
+
+# --- Banks and financials
+RY.TO
+TD.TO
+BNS.TO
+BMO.TO
+CM.TO
+NA.TO
+MFC.TO
+SLF.TO
+IFC.TO
+POW.TO
+BN.TO
+BAM.TO
+
+# --- Energy and pipelines
+ENB.TO
+TRP.TO
+CNQ.TO
+SU.TO
+CVE.TO
+IMO.TO
+TOU.TO
+PPL.TO
+
+# --- Materials and mining
+ABX.TO
+AEM.TO
+WPM.TO
+FNV.TO
+NTR.TO
+TECK-B.TO
+FM.TO
+CCO.TO
+K.TO
+
+# --- Industrials and transport
+CNR.TO
+CP.TO
+WCN.TO
+TFII.TO
+
+# --- Tech and telecom
+SHOP.TO
+CSU.TO
+GIB-A.TO
+BCE.TO
+T.TO
+RCI-B.TO
+
+# --- Consumer and utilities
+ATD.TO
+L.TO
+DOL.TO
+QSR.TO
+MG.TO
+FTS.TO
+EMA.TO
+H.TO

@@ -1,0 +1,5 @@
+pandas>=2.1
+numpy>=1.26
+scikit-learn>=1.4
+yfinance>=0.2.48
+pytest>=8
