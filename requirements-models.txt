@@ -1,0 +1,11 @@
+# Extra packages for the pretrained open-source models (python -m stocktracker forecast).
+# Install PyTorch first (CPU build is enough):
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+# Kronos itself is not on PyPI; its code is cloned into vendor/Kronos:
+#   git clone https://github.com/shiyu-coder/Kronos vendor/Kronos
+#   git -C vendor/Kronos checkout 67b630e67f6a18c9e9be918d9b4337c960db1e9a
+chronos-forecasting==3.0.0
+einops>=0.8
+huggingface_hub>=0.33
+safetensors>=0.4
+tqdm

@@ -1,6 +1,7 @@
-# Runs after every TSX close (Mon-Fri): downloads prices, scores and logs
-# paper trades for every model, rebuilds the backtest leaderboard on Fridays,
-# commits the paper logs, and publishes the site to GitHub Pages.
+# Runs after every TSX close (Mon-Fri): downloads prices, collects BNN Market
+# Call picks, runs the pretrained open-source models, scores and logs paper
+# trades for every model, rebuilds the backtest leaderboard on Fridays,
+# commits the logs, and publishes the site to GitHub Pages.
 #
 # Repo settings needed once: Settings > Pages > Source: "GitHub Actions".
 
@@ -31,7 +32,7 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
 
@@ -45,6 +46,31 @@ jobs:
 
       - name: Download prices
         run: python -m stocktracker fetch
+
+      - name: BNN Market Call picks (polite; falls back to the manual list if blocked)
+        continue-on-error: true
+        run: python -m stocktracker market-call
+
+      - name: Cache downloaded model weights
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hf-models-v1
+
+      - name: Install pretrained open-source models (Kronos, Chronos-Bolt)
+        id: fm_install
+        continue-on-error: true
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements-models.txt
+          git clone --quiet https://github.com/shiyu-coder/Kronos vendor/Kronos
+          git -C vendor/Kronos checkout --quiet 67b630e67f6a18c9e9be918d9b4337c960db1e9a
+
+      - name: Forecast with the pretrained models (time-boxed, resumes next run)
+        if: steps.fm_install.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 35
+        run: python -m stocktracker forecast
 
       - name: Paper trading (fill finished trades, log new picks)
         run: python -m stocktracker paper-run
@@ -68,7 +94,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A paper reports 2>/dev/null || true
+          git add -A paper reports config 2>/dev/null || true
           if git diff --cached --quiet; then echo "Nothing to commit"; else
             git commit -m "Scoreboard update $(date -u +%Y-%m-%d)"
             git pull --rebase --autostash && git push

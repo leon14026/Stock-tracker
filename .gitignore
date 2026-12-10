@@ -4,6 +4,9 @@ __pycache__/
 .pytest_cache/
 data/
 site/
+vendor/
 reports/*
 !reports/leaderboard.json
 !reports/final_test.json
+!reports/market_call_state.json
+!reports/forecasts/

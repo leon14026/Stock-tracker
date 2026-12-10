@@ -172,7 +172,25 @@ backtest winners hold up?" table shows whether the backtest ranking survived.
 In the fake-data demo, the backtest's #1 model fell to last place on the
 holdout. That is overfitting, and it happens to professionals too.
 
-## 11. Rules for you (international student in Canada)
+## 11. Pretrained models, experts and AI funds
+
+**Trained here vs pretrained elsewhere.** gbm, rf and logreg are recipes from
+scikit-learn that *we* train on TSX data. Kronos and Chronos were trained by
+other teams on huge public datasets; we download them and use them as-is
+("zero-shot"). That's convenient, but there's a catch: their training data
+may include the very years we backtest on, so they may have "seen the
+answers". It's called **data contamination**. Their live paper trades are
+the only clean test.
+
+**Experts are a strategy too.** BNN's Market Call experts make 12-month
+calls. Tracking every pick against XIU over the same days asks the same
+question as everything else here: does picking beat holding the index?
+
+**The graveyard.** Funds built to follow Jim Cramer, bet against him, or let
+AI pick stocks have mostly closed. Survivorship bias works on strategies too:
+you mostly hear about the ones still alive.
+
+## 12. Rules for you (international student in Canada)
 
 *General information, not legal or tax advice. Confirm with a professional.*
 

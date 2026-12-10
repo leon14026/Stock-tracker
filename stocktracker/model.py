@@ -56,7 +56,7 @@ def walk_forward(data: pd.DataFrame, min_train_days: int = 500, step_days: int =
         block_end = dates[min(start + step_days, len(dates)) - 1]
         train = labelled[d < dates[start - (hold_days - 1)]]
         test = labelled[(d >= block_start) & (d <= block_end)]
-        m = models.make(model_name).fit(train[FEATURES], train[TARGET])
+        m = models.make(model_name, hold_days=hold_days).fit(train[FEATURES], train[TARGET])
         pred = test[[TARGET, TARGET_RET]].copy()
         pred["prob"] = m.predict_proba(test[FEATURES])[:, 1]
         out.append(pred)
@@ -72,9 +72,9 @@ def auc(preds: pd.DataFrame) -> float:
     return float(roc_auc_score(y, preds["prob"]))
 
 
-def fit_full(data: pd.DataFrame, model_name: str = "gbm"):
+def fit_full(data: pd.DataFrame, model_name: str = "gbm", hold_days: int = 1):
     labelled = data.dropna(subset=[TARGET])
-    return models.make(model_name).fit(labelled[FEATURES], labelled[TARGET])
+    return models.make(model_name, hold_days=hold_days).fit(labelled[FEATURES], labelled[TARGET])
 
 
 def feature_importance(model, data: pd.DataFrame, n_repeats: int = 3) -> pd.Series:

@@ -7,6 +7,8 @@
     python -m stocktracker paper-run      update paper trades + log today's picks
     python -m stocktracker paper-report   live paper-trading scoreboard
     python -m stocktracker final-test     the locked holdout year, ONCE
+    python -m stocktracker forecast       run Kronos + Chronos (pretrained, needs torch)
+    python -m stocktracker market-call    collect + score BNN Market Call picks
     python -m stocktracker build-site     write the static site to site/
     python -m stocktracker demo           offline demo on fake data
 
@@ -19,7 +21,7 @@ import argparse
 
 import pandas as pd
 
-from . import backtest, data, evaluate, features, model, paper, site, synthetic
+from . import backtest, data, evaluate, features, foundation, marketcall, model, paper, site, synthetic
 from . import config as cfg
 
 DISCLAIMER = ("Educational paper-trading output, not financial advice. "
@@ -56,8 +58,10 @@ def _style(settings, name):
 
 def cmd_fetch(a):
     tickers = data.load_universe()
-    print(f"Downloading {len(tickers)} TSX tickers + market ETF ({a.years}y daily)...")
-    failed = data.fetch(tickers, years=a.years)
+    trackers = list(cfg.load().get("trackers", {}))
+    print(f"Downloading {len(tickers)} TSX tickers + market ETF + {len(trackers)} AI funds "
+          f"({a.years}y daily)...")
+    failed = data.fetch(tickers + trackers, years=a.years)
     if failed:
         print(f"\nFailed: {', '.join(failed)}  (fix or remove them in config/universe.txt)")
 
@@ -86,7 +90,7 @@ def cmd_backtest(a):
           f"to {table.index[-1].date()}\n")
     print(backtest.format_report(ms, bs, model.auc(preds)))
     if a.importance and a.model in ("gbm", "rf", "logreg"):
-        imp = model.feature_importance(model.fit_full(ds, a.model), ds)
+        imp = model.feature_importance(model.fit_full(ds, a.model, style.hold_days), ds)
         print("\nWhat the model leans on most (permutation importance, in-sample):")
         print(imp.head(10).round(5).to_string())
 
@@ -96,7 +100,7 @@ def cmd_watchlist(a):
     style = _style(s, a.style)
     proj = Project(s)
     ds = proj.dataset(style.hold_days)
-    m = model.fit_full(ds, a.model)
+    m = model.fit_full(ds, a.model, style.hold_days)
     last = ds.index.get_level_values("Date").max()
     today = ds.xs(last, level="Date").copy()
     today["prob"] = m.predict_proba(today[features.FEATURES])[:, 1]
@@ -154,6 +158,38 @@ def cmd_final_test(a):
     evaluate.save(result, "final_test.json")
 
 
+def cmd_forecast(a):
+    s = cfg.load()
+    proj = Project(s)
+    start = pd.Timestamp(a.start) if a.start else None
+    if start is None:
+        # forecast from where walk-forward testing starts
+        dates = proj.dataset(1).index.get_level_values("Date").unique().sort_values()
+        start = dates[min(s["min_train_days"], len(dates) - 1)]
+    names = a.models or s.get("foundation_models", [])
+    budget = (a.minutes or s.get("forecast_budget_minutes", 25)) * 60 / max(len(names), 1)
+    for name in names:
+        try:
+            foundation.update(name, proj.bars, start, budget_s=budget)
+        except Exception as e:  # missing torch, download failure...
+            print(f"{name}: skipped ({type(e).__name__}: {e})")
+
+
+def cmd_market_call(a):
+    if not a.no_collect:
+        marketcall.collect()
+    marketcall.resolve_tickers()
+    tickers = marketcall.pick_tickers()
+    if tickers:
+        print(f"Downloading prices for {len(tickers)} picked tickers...")
+        missing = data.fetch_batch(tickers, years=2)
+        if missing:
+            print(f"No price data for: {', '.join(missing)} (fix their tickers in "
+                  f"{marketcall.PICKS_FILE.name})")
+    summ = marketcall.score()["summary"]
+    print(f"Market Call scoreboard: {summ}")
+
+
 def cmd_build_site(a, proj=None):
     s = cfg.load()
     proj = proj or Project(s)
@@ -209,6 +245,16 @@ def main(argv=None):
     t.add_argument("--force", action="store_true")
     t.add_argument("--step-days", type=int, default=None)
     t.set_defaults(fn=cmd_final_test)
+
+    fc = sub.add_parser("forecast", help="run the pretrained open-source models (needs torch)")
+    fc.add_argument("--models", nargs="*", default=None)
+    fc.add_argument("--minutes", type=float, default=None, help="total time budget")
+    fc.add_argument("--start", default=None, help="first date to forecast (YYYY-MM-DD)")
+    fc.set_defaults(fn=cmd_forecast)
+
+    mc = sub.add_parser("market-call", help="collect + score BNN Market Call picks")
+    mc.add_argument("--no-collect", action="store_true", help="only use the picks file")
+    mc.set_defaults(fn=cmd_market_call)
 
     sub.add_parser("build-site").set_defaults(fn=cmd_build_site)
     sub.add_parser("demo").set_defaults(fn=cmd_demo)

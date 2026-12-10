@@ -86,6 +86,32 @@ def fetch(tickers: list[str], years: int = 8) -> list[str]:
     return failed
 
 
+def fetch_batch(tickers: list[str], years: int = 2) -> list[str]:
+    """Download many tickers in one request (used for Market Call picks).
+    Returns tickers with no data."""
+    import yfinance as yf
+
+    DATA_DIR.mkdir(exist_ok=True)
+    if not tickers:
+        return []
+    raw = yf.download(tickers, period=f"{years}y", interval="1d", auto_adjust=True,
+                      progress=False, group_by="ticker", threads=True)
+    missing = []
+    for t in tickers:
+        try:
+            df = raw[t] if len(tickers) > 1 else raw
+            df = df[COLUMNS].dropna()
+        except Exception:
+            df = None
+        if df is None or df.empty:
+            missing.append(t)
+            continue
+        df.index = pd.to_datetime(df.index).tz_localize(None)
+        df.index.name = "Date"
+        drop_unfinished_day(df).to_csv(_cache_path(t))
+    return missing
+
+
 def load_cached(tickers: list[str]) -> tuple[dict[str, pd.DataFrame], pd.DataFrame]:
     """Read cached CSVs. Returns ({ticker: bars}, market_bars)."""
     market_path = _cache_path(MARKET_TICKER)

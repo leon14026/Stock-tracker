@@ -17,6 +17,10 @@ RULES (no learning at all)
   momentum  Pick last week's biggest winners ("the trend is your friend").
   reversal  Pick yesterday's biggest losers ("what falls too far snaps back").
   random    Pick at random. Any model that can't beat this has no skill.
+
+PRETRAINED OPEN-SOURCE MODELS (see foundation.py; not trained on our data)
+  kronos    Kronos-small, a finance foundation model (MIT licence).
+  chronos   Amazon's Chronos-Bolt-small forecaster (Apache 2.0).
 """
 
 from __future__ import annotations
@@ -37,8 +41,11 @@ DESCRIPTIONS = {
     "momentum": "Rule: buy last week's winners",
     "reversal": "Rule: buy yesterday's losers",
     "random": "Rule: random picks",
+    "kronos": "Kronos-small, open-source finance model",
+    "chronos": "Amazon Chronos-Bolt-small, open-source",
 }
 ML_MODELS = {"gbm", "rf", "logreg"}
+FOUNDATION_MODELS = {"kronos", "chronos"}
 
 
 class RuleModel:
@@ -62,7 +69,10 @@ class RuleModel:
         return np.column_stack([1 - s, s])
 
 
-def make(name: str, seed: int = 0):
+def make(name: str, seed: int = 0, hold_days: int = 1):
+    if name in FOUNDATION_MODELS:
+        from .foundation import CachedForecast
+        return CachedForecast(name, hold_days)
     if name == "gbm":
         # Heavily regularised on purpose: market data is mostly noise.
         return HistGradientBoostingClassifier(
@@ -81,4 +91,4 @@ def make(name: str, seed: int = 0):
     raise ValueError(f"Unknown model {name!r}. Options: {', '.join(DESCRIPTIONS)}")
 
 
-__all__ = ["make", "DESCRIPTIONS", "ML_MODELS", "FEATURES"]
+__all__ = ["make", "DESCRIPTIONS", "ML_MODELS", "FOUNDATION_MODELS", "FEATURES"]

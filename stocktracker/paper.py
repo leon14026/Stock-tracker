@@ -20,6 +20,10 @@ COLUMNS = ["signal_date", "model", "ticker", "prob", "hold_days", "entry_date",
            "entry_open", "exit_date", "exit_close", "ret_pct"]
 
 
+def all_models(settings: dict) -> list[str]:
+    return list(settings["models"]) + list(settings.get("foundation_models", []))
+
+
 def log_path(style_name: str):
     return PAPER_DIR / f"{style_name}.csv"
 
@@ -88,10 +92,10 @@ def new_signals(dataset_for: Callable[[int], pd.DataFrame], settings: dict,
             continue  # already logged
         today = ds.xs(last, level="Date")
         rows = []
-        for name in settings["models"]:
+        for name in all_models(settings):
             key = (name, style.hold_days)
             if key not in fitted:
-                fitted[key] = model.fit_full(ds, name)
+                fitted[key] = model.fit_full(ds, name, style.hold_days)
             prob = pd.Series(fitted[key].predict_proba(today[features.FEATURES])[:, 1],
                              index=today.index)
             picks = prob[prob >= settings["min_prob"]].nlargest(style.top_n)
@@ -123,7 +127,7 @@ def summary(settings: dict, market: pd.DataFrame) -> dict:
         if not done.empty:
             per_date = done.groupby(["model", "signal_date"])["ret_pct"].mean() / 100
             dates = sorted(done["signal_date"].unique())
-            for name in settings["models"]:
+            for name in all_models(settings):
                 t = done[done["model"] == name]["ret_pct"]
                 if name not in per_date.index.get_level_values(0):
                     continue

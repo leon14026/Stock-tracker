@@ -5,10 +5,38 @@
   "min_train_days": 500,
   "leaderboard_step_days": 63,
   "styles": {
-    "daily":        {"weekly": false, "hold_days": 1, "top_n": 3},
-    "weekly-1day":  {"weekly": true,  "hold_days": 1, "top_n": 5},
-    "weekly-swing": {"weekly": true,  "hold_days": 5, "top_n": 5}
+    "daily": {
+      "weekly": false,
+      "hold_days": 1,
+      "top_n": 3
+    },
+    "weekly-1day": {
+      "weekly": true,
+      "hold_days": 1,
+      "top_n": 5
+    },
+    "weekly-swing": {
+      "weekly": true,
+      "hold_days": 5,
+      "top_n": 5
+    }
   },
-  "models": ["gbm", "rf", "logreg", "momentum", "reversal", "random"],
-  "featured_model": "gbm"
+  "models": [
+    "gbm",
+    "rf",
+    "logreg",
+    "momentum",
+    "reversal",
+    "random"
+  ],
+  "featured_model": "gbm",
+  "foundation_models": [
+    "kronos",
+    "chronos"
+  ],
+  "trackers": {
+    "AIEQ": "AI picks built on IBM Watson (US, in USD)",
+    "ARTI.TO": "Generative-AI picks (TSX)"
+  },
+  "forecast_budget_minutes": 25
 }

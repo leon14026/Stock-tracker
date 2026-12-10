@@ -7,7 +7,7 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import models
+from . import marketcall, models, trackers
 from .config import ROOT
 from .evaluate import REPORTS
 
@@ -27,6 +27,12 @@ def build(settings: dict, paper_summary: dict, out_dir: Path = SITE_DIR) -> Path
         "cost_pct": settings["cost"] * 100,
         "featured": settings["featured_model"],
         "models": settings["models"],
+        "fm": settings.get("foundation_models", []),
+        "rules": ["momentum", "reversal", "random"],
+        "trackers": settings.get("trackers", {}),
+        "ai_funds": trackers.summary(settings),
+        "graveyard": trackers.GRAVEYARD,
+        "marketcall": marketcall.score(),
         "descriptions": models.DESCRIPTIONS,
         "ml": sorted(models.ML_MODELS),
         "styles": {k: v.describe() for k, v in settings["styles"].items()},
@@ -57,7 +63,7 @@ TEMPLATE = r"""<!DOCTYPE html>
     --text-primary: #191919; --text-secondary: #5f5f5f; --text-faint: #8a8a8a;
     --accent: #1d3b6f;
     --series-1: #257de0; --series-2: #f47230; --series-3: #00b894;
-    --series-4: #f2a600; --series-5: #ee7fac; --series-7: #6a4ce2;
+    --series-4: #f2a600; --series-5: #ee7fac; --series-6: #008a17; --series-7: #6a4ce2; --series-8: #ec4647;
     --good: #0b7a28; --bad: #c22f30;
     --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
     --sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -89,8 +95,8 @@ TEMPLATE = r"""<!DOCTYPE html>
   .chart-title { font-weight: 600; margin: 0 0 2px; }
   .chart-note { color: var(--text-faint); font-size: 13px; margin: 0 0 12px; }
   table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
-  th, td { text-align: right; padding: 9px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
-  th:first-child, td:first-child { text-align: left; }
+  th, td { text-align: right; padding: 9px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th:first-child, td:first-child, th.l, td.l { text-align: left; }
   th { font: 600 11px var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--text-faint); }
   tr.base td { color: var(--text-secondary); font-style: italic; }
   .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 8px; vertical-align: 0; }
@@ -113,9 +119,10 @@ TEMPLATE = r"""<!DOCTYPE html>
   <div class="wrap">
     <div class="eyebrow">TSX Model Lab · open scoreboard</div>
     <h1>Can machine learning beat the Toronto Stock Exchange?</h1>
-    <p class="lede">Three common ML models and three no-brain rules pick TSX stocks under the same
-      rules, with the same costs. Every one is measured against buying every stock and against simply
-      holding the TSX 60 index fund (XIU). Paper money only, updated automatically after each close.</p>
+    <p class="lede">Three ML models trained here, two open-source AI models downloaded as-is, and three
+      no-brain rules pick TSX stocks under the same rules and costs. They're measured against buying every
+      stock, holding the TSX 60 index fund (XIU), real AI-run funds, and the experts on BNN's Market Call.
+      Paper money only, updated automatically after each close.</p>
     <div class="meta" id="meta"></div>
   </div>
 </header>
@@ -139,6 +146,12 @@ TEMPLATE = r"""<!DOCTYPE html>
   <section id="final">
     <h2>Locked final test</h2>
     <div id="final-body"></div>
+  </section>
+
+  <section id="pros">
+    <h2>The pros, real AI funds, and the graveyard</h2>
+    <p class="sub">Outside scorekeepers. Same question: does picking stocks beat just holding the index?</p>
+    <div id="pros-body"></div>
   </section>
 
   <section id="how">
@@ -165,8 +178,16 @@ const D = __DATA__;
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const COLORS = { gbm: css('--series-1'), rf: css('--series-2'), logreg: css('--series-3'),
   momentum: css('--series-4'), reversal: css('--series-5'), random: css('--series-7'),
+  kronos: css('--series-6'), chronos: css('--series-8'),
   'buy-all': css('--text-faint'), 'XIU (hold)': css('--text-primary') };
-const RULE = m => !D.ml.includes(m) && m in D.descriptions;
+Object.keys(D.trackers || {}).forEach((t, i) => COLORS[`${t} (hold)`] = ['#7a7a7a', '#3d3d3d'][i % 2]);
+const ALL = [...D.models, ...(D.fm || [])];
+const BENCH = ['buy-all', 'XIU (hold)', ...Object.keys(D.trackers || {}).map(t => `${t} (hold)`)];
+const RULE = m => (D.rules || []).includes(m);
+const FM = m => (D.fm || []).includes(m);
+const kind = m => D.ml.includes(m) ? 'machine learning, trained here' : FM(m) ? 'open-source, pretrained elsewhere' : 'fixed rule, no learning';
+const name = (m, cov) => `${sw(m)}${m}${FM(m) ? '<sup title="Pretrained on public data that may include these years">†</sup>' : ''}` +
+  `<span class="desc">${D.descriptions[m] || ''}${cov != null && cov < 0.999 ? ` · ${(cov * 100).toFixed(0)}% of days so far` : ''}</span>`;
 const pct = (v, d = 2) => v == null ? '–' : (v > 0 ? '+' : '') + v.toFixed(d) + '%';
 const cls = v => v == null ? '' : v > 0 ? 'pos' : v < 0 ? 'neg' : '';
 const sw = m => `<span class="swatch" style="background:${COLORS[m] || '#999'}"></span>`;
@@ -177,12 +198,13 @@ function meta() {
   const nTrades = Object.values(D.paper || {}).reduce((a, s) =>
     a + Object.values(s.models || {}).reduce((b, m) => b + m.trades, 0), 0);
   document.getElementById('meta').innerHTML = [
-    `Updated ${D.updated}`, `${D.models.length} strategies`, `${nTrades} paper trades scored`,
+    `Updated ${D.updated}`, `${ALL.length} strategies`, `${nTrades} paper trades scored`,
     `Holdout locked from ${D.holdout_start}`].map(t => `<span class="chip">${t}</span>`).join('');
   document.getElementById('cost-note').textContent =
     `Every trade pays ${D.cost_pct.toFixed(2)}% round trip for spread, slippage and fees.`;
-  document.getElementById('model-list').innerHTML = D.models.map(m =>
-    `<dt>${sw(m)}${m}</dt><dd>${D.descriptions[m]}${D.ml.includes(m) ? ' (machine learning)' : ' (fixed rule, no learning)'}</dd>`).join('');
+  document.getElementById('model-list').innerHTML = ALL.map(m =>
+    `<dt>${sw(m)}${m}</dt><dd>${D.descriptions[m]} (${kind(m)})</dd>`).join('') +
+    `<dt>† Pretrained models</dt><dd>Kronos and Chronos learned from huge public datasets that may include the years tested here, so their backtests can be flattered. Their live paper trades are the clean test.</dd>`;
   document.getElementById('foot').innerHTML =
     `Educational project, not financial advice. Paper trades only; nothing here is a recommendation to buy or sell. ` +
     `Code, method and every number: <a href="${D.repo}">${D.repo.replace('https://', '')}</a>`;
@@ -203,7 +225,8 @@ function lineChart(id, dates, series, order) {
   const ds = order.filter(k => series[k]).map(k => ({
     label: k, data: series[k], borderColor: COLORS[k] || '#999', backgroundColor: COLORS[k] || '#999',
     borderWidth: k === 'XIU (hold)' || k === D.featured ? 2.5 : 2,
-    borderDash: RULE(k) ? [5, 4] : k === 'buy-all' ? [2, 3] : [],
+    borderDash: RULE(k) ? [5, 4] : k === 'buy-all' ? [2, 3] : k.endsWith(' (hold)') && k !== 'XIU (hold)' ? [8, 3, 2, 3] : [],
+    spanGaps: false,
     pointRadius: 0, pointHoverRadius: 5, tension: 0 }));
   charts[id] = new Chart(document.getElementById(id), {
     type: 'line', data: { labels: dates, datasets: ds },
@@ -242,14 +265,14 @@ function renderLive() {
   html += `<div class="panel"><p class="chart-title">Growth of $1, paper trades</p>
     <p class="chart-note">${s.start} to ${s.end} · after costs · hover for values</p><div class="chart-box"><canvas id="c-live"></canvas></div></div>`;
   html += `<div class="panel scroll"><table><thead><tr><th>Strategy</th><th>Trades</th><th>Win rate</th><th>Avg / trade</th><th>Total</th></tr></thead><tbody>
-    ${rows.map(r => `<tr><td>${sw(r.model)}${r.model}<span class="desc">${D.descriptions[r.model]}</span></td><td>${r.trades}</td>
+    ${rows.map(r => `<tr><td>${name(r.model, r.coverage)}</td><td>${r.trades}</td>
       <td>${(r.win_rate * 100).toFixed(1)}%</td><td class="${cls(r.avg_net_pct)}">${pct(r.avg_net_pct, 3)}</td><td class="${cls(r.total_pct)}">${pct(r.total_pct)}</td></tr>`).join('')}
     <tr class="base"><td>XIU (hold)</td><td>–</td><td>–</td><td>–</td><td class="${cls(s.xiu_total_pct)}">${pct(s.xiu_total_pct)}</td></tr>
     </tbody></table></div>`;
   if (rows[0].trades < 100) html += `<p class="warn">Under 100 finished trades per strategy: far too few to separate skill from luck.</p>`;
   el.innerHTML = html;
   const series = Object.fromEntries(ms.map(([m, r]) => [m, r.equity]));
-  lineChart('c-live', s.dates, series, D.models);
+  lineChart('c-live', s.dates, series, ALL);
 }
 
 function boardHTML(res, id, label) {
@@ -264,12 +287,13 @@ function boardHTML(res, id, label) {
     <p class="chart-note">${base.start} to ${base.end} · ${base.description} · out-of-sample, after costs · dashed = rules and baselines</p>
     <div class="chart-box"><canvas id="${id}"></canvas></div></div>`;
   html += `<div class="panel scroll"><table><thead><tr><th>Strategy</th><th>Trades</th><th>Win rate</th><th>Avg / trade</th><th>Edge vs buy-all</th><th>Total</th><th>Max DD</th><th>AUC</th></tr></thead><tbody>
-    ${rows.map(r => `<tr><td>${sw(r.model)}${r.model}<span class="desc">${D.descriptions[r.model]}</span></td><td>${r.trades}</td>
+    ${rows.map(r => `<tr><td>${name(r.model, r.coverage)}</td><td>${r.trades}</td>
       <td>${r.win_rate == null ? '–' : (r.win_rate * 100).toFixed(1) + '%'}</td><td class="${cls(r.avg_net_pct)}">${pct(r.avg_net_pct, 3)}</td>
       <td class="${cls(r.edge_vs_buy_all)}">${pct(r.edge_vs_buy_all, 3)}</td><td class="${cls(r.total_pct)}">${pct(r.total_pct, 1)}</td>
       <td>${pct(r.max_dd_pct, 1)}</td><td>${r.auc == null ? '–' : r.auc.toFixed(3)}</td></tr>`).join('')}
     <tr class="base"><td>buy-all</td><td>–</td><td>–</td><td class="${cls(base.buy_all_avg_net_pct)}">${pct(base.buy_all_avg_net_pct, 3)}</td><td>–</td><td class="${cls(base.buy_all_total_pct)}">${pct(base.buy_all_total_pct, 1)}</td><td>–</td><td>–</td></tr>
     <tr class="base"><td>XIU (hold)</td><td>–</td><td>–</td><td>–</td><td>–</td><td class="${cls(base.xiu_total_pct)}">${pct(base.xiu_total_pct, 1)}</td><td>–</td><td>–</td></tr>
+    ${Object.entries(base.trackers_total_pct || {}).map(([t, v]) => `<tr class="base"><td>${sw(t + ' (hold)')}${t} (hold)<span class="desc">real AI-run fund</span></td><td>–</td><td>–</td><td>–</td><td>–</td><td class="${cls(v)}">${pct(v, 1)}</td><td>–</td><td>–</td></tr>`).join('')}
     </tbody></table></div>`;
   return html;
 }
@@ -283,7 +307,7 @@ function renderBoard() {
   if (!lb || !lb.baselines[style]) { el.innerHTML = `<div class="empty">Leaderboard not built yet.</div>`; return; }
   el.innerHTML = boardHTML(lb, 'c-bt', 'ML model (backtest)');
   const c = lb.curves[style];
-  lineChart('c-bt', c.dates, c.series, [...D.models, 'buy-all', 'XIU (hold)']);
+  lineChart('c-bt', c.dates, c.series, [...ALL, ...BENCH]);
 }
 
 function renderFinal() {
@@ -298,27 +322,66 @@ function renderFinal() {
     overfitHTML() +
     (D.final.baselines[style] ? boardHTML(D.final, 'c-final', 'ML model (holdout)') : '<div class="empty">No result for this style.</div>');
   const c = D.final.curves[style];
-  if (c) lineChart('c-final', c.dates, c.series, [...D.models, 'buy-all', 'XIU (hold)']);
+  if (c) lineChart('c-final', c.dates, c.series, [...ALL, ...BENCH]);
 }
 
 function overfitHTML() {
   if (!D.leaderboard) return '';
   const get = (res, m) => res.rows.find(r => r.style === style && r.model === m);
-  const rows = D.models.map(m => ({ m, bt: get(D.leaderboard, m), ho: get(D.final, m) })).filter(r => r.bt && r.ho)
+  const rows = ALL.map(m => ({ m, bt: get(D.leaderboard, m), ho: get(D.final, m) })).filter(r => r.bt && r.ho)
     .sort((a, b) => b.bt.edge_vs_buy_all - a.bt.edge_vs_buy_all);
   const rank = key => Object.fromEntries([...rows].sort((a, b) => b[key].edge_vs_buy_all - a[key].edge_vs_buy_all).map((r, i) => [r.m, i + 1]));
   const rb = rank('bt'), rh = rank('ho');
   return `<div class="panel scroll"><p class="chart-title">Did the backtest winners hold up?</p>
     <p class="chart-note">Edge per trade vs buying every stock, before and after the lock. A model that drops sharply was fitting the past, not learning a pattern ("overfitting").</p>
     <table><thead><tr><th>Strategy</th><th>Backtest edge</th><th>Rank</th><th>Holdout edge</th><th>Rank</th></tr></thead><tbody>
-    ${rows.map(r => `<tr><td>${sw(r.m)}${r.m}</td><td class="${cls(r.bt.edge_vs_buy_all)}">${pct(r.bt.edge_vs_buy_all, 3)}</td><td>#${rb[r.m]}</td>
+    ${rows.map(r => `<tr><td>${sw(r.m)}${r.m}${FM(r.m) ? '†' : ''}</td><td class="${cls(r.bt.edge_vs_buy_all)}">${pct(r.bt.edge_vs_buy_all, 3)}</td><td>#${rb[r.m]}</td>
       <td class="${cls(r.ho.edge_vs_buy_all)}">${pct(r.ho.edge_vs_buy_all, 3)}</td><td>#${rh[r.m]}</td></tr>`).join('')}
     </tbody></table></div>`;
 }
 
+function renderPros() {
+  const el = document.getElementById('pros-body');
+  const mc = D.marketcall || {}, sm = mc.summary, st = mc.state || {};
+  let html = `<div class="panel"><p class="chart-title">BNN Bloomberg Market Call: experts' Top Picks</p>
+    <p class="chart-note">Canada's closest thing to Jim Cramer. Each pick is bought at the next open after the show and held up to a year,
+    compared with holding XIU over the same days. "Inverse" bets against every pick, like the old Inverse Cramer ETF.
+    Collection: ${st.status === 'ok' ? 'automatic, daily' : st.status === 'blocked' ? 'paused (BNN declined automated reads); picks added by hand' : (st.status || 'not started')}.</p>`;
+  if (sm) {
+    html += `<div class="cards">
+      ${card('Average pick', val(sm.avg_pick_pct), `${sm.picks} picks from ${sm.experts} experts`)}
+      ${card('XIU, same days', val(sm.avg_xiu_pct), 'just holding the index')}
+      ${card('Inverse (bet against)', val(sm.avg_inverse_pct), 'short every pick')}
+      ${card('Picks beating XIU', { raw: sm.beat_xiu_rate - 0.5, text: (sm.beat_xiu_rate * 100).toFixed(0) + '%' }, `avg ${sm.avg_days_held} days held so far`)}
+    </div>`;
+    const rows = (mc.picks || []).filter(r => r.ret_pct != null).slice(0, 15);
+    html += `<div class="scroll"><table><thead><tr><th>Date</th><th class="l">Expert</th><th class="l">Pick</th><th>Return</th><th>XIU</th></tr></thead><tbody>
+      ${rows.map(r => `<tr><td>${r.date}</td><td class="l">${r.expert}</td><td class="l">${r.company}<span class="desc">${r.ticker}</span></td>
+        <td class="${cls(r.ret_pct)}">${pct(r.ret_pct, 1)}</td><td class="${cls(r.xiu_pct)}">${pct(r.xiu_pct, 1)}</td></tr>`).join('')}
+    </tbody></table></div>`;
+    if (sm.avg_days_held < 120) html += `<p class="warn">Most picks are only weeks old. Experts make 12-month calls, so judge this after a year.</p>`;
+  } else {
+    html += `<div class="empty">No scored picks yet.</div>`;
+  }
+  html += `</div>`;
+  const funds = D.ai_funds || [];
+  if (funds.length) {
+    const periods = ['1 year', '3 years', 'since launch'];
+    html += `<div class="panel scroll"><p class="chart-title">Real AI-run funds vs XIU</p>
+      <p class="chart-note">Actual ETFs whose stock picking is done by AI, from their market prices. AIEQ trades in US dollars.</p>
+      <table><thead><tr><th>Fund</th>${periods.map(p => `<th>${p}</th><th>XIU</th>`).join('')}</tr></thead><tbody>
+      ${funds.map(f => `<tr><td>${sw(f.ticker + ' (hold)')}${f.ticker}<span class="desc">${f.description}</span></td>
+        ${periods.map(p => { const x = f.periods[p]; return x ? `<td class="${cls(x.fund)}">${pct(x.fund, 1)}</td><td>${pct(x.xiu, 1)}</td>` : '<td>–</td><td>–</td>'; }).join('')}</tr>`).join('')}
+      </tbody></table></div>`;
+  }
+  html += `<div class="grid2">${(D.graveyard || []).map(g => `<div class="panel"><p class="chart-title">🪦 ${g.name}</p>
+    <p class="chart-note">${g.what}</p><p style="margin:0">${g.fate} <a href="${g.source}">Source</a></p></div>`).join('')}</div>`;
+  el.innerHTML = html;
+}
+
 function render() {
   document.querySelectorAll('.tab').forEach(b => b.setAttribute('aria-selected', b.textContent === style));
-  renderLive(); renderBoard(); renderFinal();
+  renderLive(); renderBoard(); renderFinal(); renderPros();
 }
 
 meta(); tabs(); render();

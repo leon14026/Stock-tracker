@@ -1,9 +1,11 @@
 # Stock-tracker · TSX Model Lab
 
 **Can machine learning beat the Toronto Stock Exchange?** This project runs
-three common ML models and three simple rules against each other, under the
-same rules and the same costs, and scores them against two baselines: buying
-every stock, and just holding the TSX 60 index fund (XIU).
+three ML models trained here, two open-source AI models downloaded as-is,
+and three simple rules against each other, under the same rules and the same
+costs. They're scored against buying every stock, holding the TSX 60 index
+fund (XIU), real AI-run ETFs, and the experts' picks on BNN Bloomberg's
+Market Call.
 
 **Live scoreboard:** https://leon14026.github.io/Stock-tracker/
 (rebuilt automatically after every TSX close by GitHub Actions)
@@ -24,6 +26,18 @@ uses, in order.
 | Rule | `momentum` | buy last week's winners |
 | Rule | `reversal` | buy yesterday's losers |
 | Rule | `random` | random picks: anything that can't beat this has no skill |
+| Pretrained | `kronos` | [Kronos-small](https://github.com/shiyu-coder/Kronos), open-source finance foundation model (MIT), used zero-shot |
+| Pretrained | `chronos` | [Chronos-Bolt-small](https://github.com/amazon-science/chronos-forecasting), Amazon's open-source forecaster (Apache 2.0), used zero-shot |
+
+Pretrained models may have seen the backtest years during their own training,
+so their backtests can be flattered; their live paper trades are the clean
+test.
+
+**Outside scorekeepers**
+
+- **Real AI-run ETFs:** AIEQ (US, IBM Watson-based) and ARTI (TSX, generative AI), from their market prices.
+- **BNN Bloomberg Market Call:** every expert "Top Pick" is recorded and scored against XIU over the same days, plus an "inverse" version that bets against them (Canada's answer to the old Inverse Cramer ETF). Picks are read once a day from the video sitemap BNN publishes for crawlers, with an honest User-Agent, robots.txt checks and 3-second gaps. If BNN ever refuses, collection pauses and `config/market_call_picks.csv` can be edited by hand.
+- **Graveyard:** the Cramer ETFs (SJIM, LJIM) and Canada's first AI-run ETF (MIND), all closed.
 
 Each under three trading styles (`config/settings.json`):
 
@@ -58,6 +72,8 @@ python -m stocktracker backtest --style daily --model rf --importance
 python -m stocktracker watchlist --style weekly-swing --model gbm
 python -m stocktracker paper-run     # fill finished paper trades, log new picks
 python -m stocktracker paper-report
+python -m stocktracker market-call   # collect + score BNN Market Call picks
+python -m stocktracker forecast      # Kronos + Chronos (needs requirements-models.txt + torch)
 python -m stocktracker build-site    # writes site/index.html
 python -m stocktracker final-test    # the locked holdout. Once. Seriously.
 python -m pytest -q
@@ -74,6 +90,9 @@ python -m pytest -q
 | `stocktracker/backtest.py` | Trade replay, costs, stats, XIU benchmark |
 | `stocktracker/evaluate.py` | Leaderboard across models and styles |
 | `stocktracker/paper.py` | Live paper-trading logs |
+| `stocktracker/foundation.py` | Kronos / Chronos forecasts, cached in `reports/forecasts/` |
+| `stocktracker/trackers.py` | Real AI-run ETFs + the graveyard |
+| `stocktracker/marketcall.py` | Polite BNN Market Call collector + scoring |
 | `stocktracker/site.py` | Static scoreboard site |
 | `.github/workflows/update.yml` | Daily automation + GitHub Pages deploy |
 
@@ -87,7 +106,7 @@ Actions tab ("Run workflow"). Needs Settings > Pages > Source:
 
 ## Ideas to try next
 
-- More models: a small neural net, XGBoost/LightGBM, an ensemble of the three
+- More models: TimesFM, a small neural net, an ensemble
 - Intraday (5-minute) bars for daily entries and exits
 - Earnings-date features (skip stocks reporting that week)
 - Position sizing and a stop-loss rule
