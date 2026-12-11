@@ -10,6 +10,9 @@ name: Update scoreboard
 on:
   schedule:
     - cron: "30 22 * * 1-5"   # 22:30 UTC = 5:30 pm EST / 6:30 pm EDT
+    - cron: "40 23 * * 0"     # Sunday 6:40 pm EST: HN's weekly picks (weekend news in), and a
+                              # backup for any Friday run GitHub delayed. Safe to repeat: picks
+                              # already logged are never rewritten, and nothing is logged after Monday's open.
   workflow_dispatch:
     inputs:
       rebuild_leaderboard:

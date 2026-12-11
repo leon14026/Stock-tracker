@@ -55,12 +55,14 @@ def test_trading_date_respects_the_close():
     cal = pd.bdate_range("2026-01-05", "2026-01-16")            # Mon 5 .. Fri 16
     seen = pd.Series([
         "20260109T205900Z",   # Fri 15:59 Toronto  -> Fri
-        "20260109T210000Z",   # Fri 16:00 Toronto  -> next Mon
-        "20260110T150000Z",   # Saturday           -> Mon
+        "20260109T210000Z",   # Fri 16:00 Toronto  -> still Fri (HN decides Sunday evening)
+        "20260110T150000Z",   # Saturday           -> Fri
+        "20260111T165900Z",   # Sun 11:59 Toronto  -> Fri
+        "20260111T170000Z",   # Sun 12:00 Toronto  -> Mon (too late for the Sunday decision)
         "20260106T040000Z",   # Mon 23:00 Toronto  -> Tue
     ])
     got = news.trading_date(seen, cal)
-    assert [d.strftime("%a %d") for d in got] == ["Fri 09", "Mon 12", "Mon 12", "Tue 06"]
+    assert [d.strftime("%a %d") for d in got] == ["Fri 09", "Fri 09", "Fri 09", "Fri 09", "Mon 12", "Tue 06"]
 
 
 def _state_all(first="2025-01-01", last="2026-12-31"):
@@ -70,12 +72,25 @@ def _state_all(first="2025-01-01", last="2026-12-31"):
 def test_after_close_headline_does_not_leak_into_that_day():
     cal = pd.bdate_range("2026-03-02", "2026-03-20")
     state = _state_all()
-    heads = pd.DataFrame([{"seendate": "20260306T220000Z", "ticker": "AAA.TO",   # Fri 17:00
+    heads = pd.DataFrame([{"seendate": "20260304T220000Z", "ticker": "AAA.TO",   # Wed 17:00
                            "title": "AAA shares surge", "source": "x", "url": "u"}])
     f = news.build_features(heads, cal, ["AAA.TO"], state, WORDS)
-    assert f.loc[(pd.Timestamp("2026-03-06"), "AAA.TO"), "hn_sent"] == 0.0
-    assert f.loc[(pd.Timestamp("2026-03-09"), "AAA.TO"), "hn_sent"] == 1.0
-    assert f.loc[(pd.Timestamp("2026-03-09"), "AAA.TO"), "hn_count"] == pytest.approx(np.log(2))
+    assert f.loc[(pd.Timestamp("2026-03-04"), "AAA.TO"), "hn_sent"] == 0.0
+    assert f.loc[(pd.Timestamp("2026-03-05"), "AAA.TO"), "hn_sent"] == 1.0
+    assert f.loc[(pd.Timestamp("2026-03-05"), "AAA.TO"), "hn_count"] == pytest.approx(np.log(2))
+
+
+def test_weekend_news_counts_for_fridays_row_only_up_to_sunday_noon():
+    cal = pd.bdate_range("2026-03-02", "2026-03-20")
+    heads = pd.DataFrame([
+        {"seendate": "20260307T150000Z", "ticker": "AAA.TO", "title": "AAA shares surge",      # Sat 10:00
+         "source": "x", "url": "u1"},
+        {"seendate": "20260308T190000Z", "ticker": "AAA.TO", "title": "AAA shares plunges",    # Sun 15:00
+         "source": "x", "url": "u2"}])
+    f = news.build_features(heads, cal, ["AAA.TO"], _state_all(), WORDS)
+    fri, mon = pd.Timestamp("2026-03-06"), pd.Timestamp("2026-03-09")
+    assert f.loc[(fri, "AAA.TO"), "hn_sent"] == 1.0      # only Saturday's headline, known before Monday's open
+    assert f.loc[(mon, "AAA.TO"), "hn_sent"] == 0.0      # Monday's 5-day average now also holds Sunday's (+1, -1)
 
 
 def test_features_are_nan_until_four_weeks_collected():

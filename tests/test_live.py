@@ -96,3 +96,17 @@ def test_hn_live_rows_use_the_news(live):
     joined = hn._join(today[features.FEATURES])
     assert joined["hn_sent"].notna().all()
     assert joined.loc[(last, "SYN02.TO"), "hn_sent"] == 1.0
+
+
+def test_hn_waits_for_sunday_noon_then_logs_before_monday_open(live):
+    s, ds, last = live
+    friday = last.normalize()
+    while friday.dayofweek != 4:          # pretend the last bar is a Friday
+        friday -= pd.Timedelta(days=1)
+    assert not paper.hn_ready(friday, friday + pd.Timedelta(hours=18))                   # Fri evening
+    assert not paper.hn_ready(friday, friday + pd.Timedelta(days=2, hours=11, minutes=59))
+    assert paper.hn_ready(friday, friday + pd.Timedelta(days=2, hours=12))               # Sun noon
+    assert paper.hn_ready(friday, friday + pd.Timedelta(days=2, hours=18))               # Sun evening run
+    assert paper.can_still_enter(friday, friday + pd.Timedelta(days=2, hours=18))        # still before Mon 9:30
+    thursday = friday - pd.Timedelta(days=1)                                             # Friday was a holiday
+    assert paper.hn_ready(thursday, thursday + pd.Timedelta(hours=18))

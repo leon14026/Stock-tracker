@@ -72,6 +72,18 @@ def can_still_enter(last: pd.Timestamp, now: pd.Timestamp | None = None) -> bool
     return now < next_open
 
 
+def hn_ready(last: pd.Timestamp, now: pd.Timestamp | None = None) -> bool:
+    """HN decides as late as possible: for a Friday signal, from Sunday noon
+    (its news window closes then, see news.trading_date). Earlier runs leave
+    HN out; the Sunday-evening run logs it, still before Monday's open."""
+    if last.dayofweek != 4:
+        return True
+    now = now or pd.Timestamp.now(tz="America/Toronto")
+    now = now.tz_localize(None) if now.tzinfo else now
+    from .news import WEEKEND_CUTOFF_HOUR
+    return now >= last.normalize() + pd.Timedelta(days=2, hours=WEEKEND_CUTOFF_HOUR)
+
+
 def new_signals(dataset_for: Callable[[int], pd.DataFrame], settings: dict,
                 force_weekly: bool = False, now: pd.Timestamp | None = None) -> dict[str, int]:
     """Log today's picks for every style that trades today, from every model.
@@ -94,7 +106,7 @@ def new_signals(dataset_for: Callable[[int], pd.DataFrame], settings: dict,
         # but nothing already logged is ever rewritten.
         done = set(log.loc[log["signal_date"] == str(last.date()), "model"])
         todo = [m for m in all_models(settings) if m not in done
-                and not (m in models.NEWS_MODELS and not style.weekly)]
+                and not (m in models.NEWS_MODELS and not (style.weekly and hn_ready(last, now)))]
         if not todo:
             continue
         today = model.day_rows(ds, last)

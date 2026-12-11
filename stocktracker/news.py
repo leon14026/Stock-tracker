@@ -73,6 +73,7 @@ GLOBE_LATEST = "https://sitemaps.globenewswire.com/news/en/latest.xml"
 SOURCES = ("newswire", "globenewswire")
 TZ = "America/Toronto"
 CLOSE_HOUR = 16
+WEEKEND_CUTOFF_HOUR = 12      # Sunday noon: HN decides on Sunday evening
 COVER_DAYS = 28            # a day is usable once we've collected for 4 weeks before it
 COLUMNS = ["seendate", "ticker", "title", "source", "url"]
 NS = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9",
@@ -450,12 +451,22 @@ def collect(client: PoliteClient | None = None, now: pd.Timestamp | None = None,
 # Features
 
 def trading_date(seendate: pd.Series, calendar: pd.DatetimeIndex) -> pd.Series:
-    """The trading day whose close a headline is available for: seen before
-    4 pm Toronto -> that day (or the next trading day if a weekend/holiday);
-    seen at/after 4 pm -> the next trading day."""
+    """The trading day whose row a headline belongs to.
+
+    Seen before 4 pm Toronto -> that day (or the next trading day if a
+    weekend/holiday); seen at/after 4 pm -> the next trading day.
+
+    One exception, because HN decides on Sunday evening: from Friday 4 pm
+    until Sunday noon, headlines belong to FRIDAY's row. The weekly trade is
+    entered at Monday's open, so a headline from Saturday is known in time.
+    (Sunday noon, not later: GDELT's Sunday file isn't out by Sunday evening.)
+    """
     ts = pd.to_datetime(seendate, format="%Y%m%dT%H%M%SZ", utc=True).dt.tz_convert(TZ)
+    dow, hour = ts.dt.dayofweek, ts.dt.hour
     day = ts.dt.tz_localize(None).dt.normalize()
-    day = day + pd.to_timedelta((ts.dt.hour >= CLOSE_HOUR).astype(int), unit="D")
+    weekend = ((dow == 4) & (hour >= CLOSE_HOUR)) | (dow == 5) | ((dow == 6) & (hour < WEEKEND_CUTOFF_HOUR))
+    day = day.where(~weekend, day - pd.to_timedelta(dow - 4, unit="D"))
+    day = day + pd.to_timedelta(((hour >= CLOSE_HOUR) & ~weekend).astype(int), unit="D")
     pos = calendar.searchsorted(day.to_numpy())
     out = pd.Series(pd.NaT, index=seendate.index, dtype="datetime64[ns]")
     ok = pos < len(calendar)

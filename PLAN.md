@@ -18,6 +18,13 @@ conditions, not dates.
   GlobeNewswire (allowed by their robots.txt, ~9 requests, 3 s apart).
 - No history before collection started.
 
+**HN decides on Sunday evening** (as late as possible, with slack if GitHub
+delays a run). The other models still pick right after Friday's close. A
+Sunday 6:40 pm (Toronto, winter) run logs HN's weekly picks; headlines from
+Friday 4 pm to Sunday noon count for Friday's row (`news.trading_date`), and
+the same rule is used in the backtest, so history and live match. If that run
+slips past Monday's 9:30 open, HN skips the week (nothing is logged late).
+
 **Next, in order**
 1. Check the first GitHub run: did Newswire.ca and GlobeNewswire accept
    GitHub's servers? If a site refuses, research why before changing anything.
