@@ -103,6 +103,8 @@ python -m pytest -q
 
 ## Harbinger Northwire: news sources and plan
 
+Full step-by-step plan: [PLAN.md](PLAN.md).
+
 **Now:** Canadian press releases, read once per weekday from the news
 sitemaps that Newswire.ca and GlobeNewswire publish for crawlers (allowed by
 their robots.txt; about 9 requests a day, one every 3 seconds; a site that
