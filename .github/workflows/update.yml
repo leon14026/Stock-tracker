@@ -4,6 +4,8 @@
 # commits the logs, and publishes the site to GitHub Pages.
 #
 # Repo settings needed once: Settings > Pages > Source: "GitHub Actions".
+#
+# A delayed scheduled run can be started by hand: Actions > Update scoreboard > Run workflow.
 
 name: Update scoreboard
 
