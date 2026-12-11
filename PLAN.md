@@ -35,19 +35,23 @@ conditions, not dates.
 5. After a few months: judge whether news helps. Until then any difference is
    likely luck.
 
-**Planned: history from GDELT raw data files (option 2)**
-- Why: GDELT's search API limits requests per IP address and refused GitHub's
-  shared servers immediately, so it can't be used from GitHub Actions.
-- Raw files are plain downloads, not the search API. GKG 2.1 covers 2015
-  onward and lists organizations mentioned.
-- Research before building:
-  - How big is each 15-minute file, and the total for the years we need?
-  - Do the files carry headlines (page titles), or only links and tone?
-  - Any download limits on data.gdeltproject.org?
-  - Can it run within GitHub Actions time and disk limits, or does it need a
-    one-off run elsewhere?
-- If it works: backfill history, so HN can be tested on past years too.
-  Keep the source consistent between history and live data.
+**History from GDELT raw daily files (option 2)**
+- The search API is not used. It limits requests per internet address and
+  refused GitHub's shared runners on the first request.
+- 15-minute GKG 2.1 files do carry a page title (since Sept 2019, in the
+  Extras field) but one file is ~6 MB and a day is ~0.5 GB, so 2018–2026 is
+  over a terabyte. Not usable here or on Actions.
+- Daily GKG 1.0 files (`data.gdeltproject.org/gkg/YYYYMMDD.gkg.csv.zip`) are
+  ~3–32 MB each. No page title: the headline is the words in the URL, and the
+  company comes from GDELT's organization list. The file has a date and no
+  time, so each row is stamped 23:59 UTC (after the Toronto close).
+- One-off command, not in the weekday workflow:
+  `python -m stocktracker gdelt-history`
+  It stops if a download is refused (403/429). Matched rows go to
+  `news/YYYY-MM.csv.gz` with source `gdelt`. This is every article that
+  names the company, not only the press releases the live job reads.
+- `reports/gdelt_state.json` records which days are done so a stopped run
+  can continue. HN treats that span as covered (after the usual 4 weeks).
 
 ## Rest of the tracker
 
