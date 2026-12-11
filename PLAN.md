@@ -24,8 +24,15 @@ conditions, not dates.
    No retries.
 2. Check that releases are matched to the right companies (spot-check
    `news/` against `config/hn_names.csv`; add missing names).
-3. After 4 weeks of collected releases: first HN vs no-news comparison.
-4. After a few months: judge whether news helps. Until then any difference is
+3. Before HN starts using news (4 weeks in), from Cursor's review
+   (`CODE_REVIEW.md` on branch `cursor/code-review-recommendations-95d0`):
+   - F6: tighten company matching (short names like RBC/BMO can match
+     underwriter mentions; add plain "CGI" and "Brookfield").
+   - F5: train the no-news twin on the same rows HN trains on.
+   - F4: keep the news status readable if a run is cut short.
+   (F1-F3, live picks for Kronos/Chronos/HN, are fixed.)
+4. After 4 weeks of collected releases: first HN vs no-news comparison.
+5. After a few months: judge whether news helps. Until then any difference is
    likely luck.
 
 **Planned: history from GDELT raw data files (option 2)**
