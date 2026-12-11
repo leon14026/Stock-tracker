@@ -35,19 +35,32 @@ conditions, not dates.
 5. After a few months: judge whether news helps. Until then any difference is
    likely luck.
 
-**Planned: history from GDELT raw data files (option 2)**
-- Why: GDELT's search API limits requests per IP address and refused GitHub's
-  shared servers immediately, so it can't be used from GitHub Actions.
-- Raw files are plain downloads, not the search API. GKG 2.1 covers 2015
-  onward and lists organizations mentioned.
-- Research before building:
-  - How big is each 15-minute file, and the total for the years we need?
-  - Do the files carry headlines (page titles), or only links and tone?
-  - Any download limits on data.gdeltproject.org?
-  - Can it run within GitHub Actions time and disk limits, or does it need a
-    one-off run elsewhere?
-- If it works: backfill history, so HN can be tested on past years too.
-  Keep the source consistent between history and live data.
+**History from GDELT raw daily files (option 2)**
+- The search API is not used. It limits requests per internet address and
+  refused GitHub's shared runners on the first request.
+- 15-minute GKG 2.1 files do carry a page title (since Sept 2019, in the
+  Extras field) but one file is ~6 MB and a day is ~0.5 GB, so 2018–2026 is
+  over a terabyte. Not usable here or on Actions.
+- Daily GKG 1.0 files (`data.gdeltproject.org/gkg/YYYYMMDD.gkg.csv.zip`) are
+  ~3–32 MB each. No page title: the headline is the words in the URL. A
+  company counts only when its name is in that headline. GDELT's organization
+  list only decides which lines are worth reading. A short alias followed by
+  "capital" (BMO Capital, RBC Capital) is the broker, not the subject.
+  The file has a date and no time, so each row is stamped 23:59 UTC (after
+  the Toronto close).
+- `python -m stocktracker gdelt-history` stops if a download is refused
+  (403/429). Matched rows go to `news/YYYY-MM.csv.gz` with source `gdelt`.
+  The weekday workflow runs it with `--max-days 5` so live collection stays
+  on the same daily files as this history (one published file, not the
+  search API). Press-release sitemaps still run alongside it.
+- `reports/gdelt_state.json` records which days are done so a stopped run
+  can continue. HN treats that span as covered (after the usual 4 weeks).
+  Days with no file are unknown, not zero headlines, and so is any later
+  session whose 20-day window includes one of those days.
+- Done for 2018-09-01 through 2026-12-10: 3,003 days, 165,436 headlines
+  kept after headline matching. 20 days have no file on GDELT, including
+  2025-06-14 through 2025-07-01. The ticker is GIB-A.TO (CGI Inc / CGI),
+  not CGI.TO. Slugs are often a real headline and sometimes just a roundup title.
 
 ## Rest of the tracker
 

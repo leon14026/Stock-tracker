@@ -397,7 +397,7 @@ function renderHN() {
   if (!(D.nm || []).length) { el.closest('section').style.display = 'none'; return; }
   const n = D.news || {};
   let html = `<div class="meta" style="margin-bottom:12px">${[
-    n.first_day ? `Collecting since ${n.first_day} (${n.days_collected} days)` : 'Collection starts with the next weekday run',
+    n.history_first ? `GDELT history ${n.history_first} to ${n.history_last}` : (n.first_day ? `Collecting since ${n.first_day} (${n.days_collected} days)` : 'Collection starts with the next weekday run'),
     n.last_run ? `Last read ${n.last_run.replace('T', ' ')} UTC` : 'Not run yet',
     n.status ? `Status: ${n.status}` : ''].filter(Boolean).map(t => `<span class="chip">${t}</span>`).join('')}</div>`;
   if (!D.styles[style] || !style.startsWith('weekly')) {

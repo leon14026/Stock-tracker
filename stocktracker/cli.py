@@ -9,6 +9,8 @@
     python -m stocktracker final-test     the locked holdout year, ONCE
     python -m stocktracker forecast       run Kronos + Chronos (pretrained, needs torch)
     python -m stocktracker market-call    collect + score BNN Market Call picks
+    python -m stocktracker news           press-release sitemaps (polite) + stored headlines
+    python -m stocktracker gdelt-history  one-off GDELT daily-file backfill (not the search API)
     python -m stocktracker build-site     write the static site to site/
     python -m stocktracker demo           offline demo on fake data
 
@@ -21,7 +23,7 @@ import argparse
 
 import pandas as pd
 
-from . import backtest, data, evaluate, features, foundation, marketcall, model, news, paper, site, synthetic
+from . import backtest, data, evaluate, features, foundation, gdelt, marketcall, model, news, paper, site, synthetic
 from . import config as cfg
 
 DISCLAIMER = ("Educational paper-trading output, not financial advice. "
@@ -212,6 +214,12 @@ def cmd_news(a):
             print(f"  {r['seendate'][:8]} {r['ticker']:<10} {sc:+.2f}{' E' if earn else '  '} {r['title'][:90]}")
 
 
+def cmd_gdelt_history(a):
+    """Backfill from GDELT's published daily files. Not the search API.
+    The weekday job passes --max-days 5; a full history is a one-off."""
+    gdelt.backfill(start=a.start, end=a.end, max_days=a.max_days)
+
+
 def cmd_build_site(a, proj=None):
     s = cfg.load()
     proj = proj or Project(s)
@@ -281,6 +289,13 @@ def main(argv=None):
     nw = sub.add_parser("news", help="Harbinger Northwire: read press-release sitemaps (polite) + show stored headlines")
     nw.add_argument("--no-collect", action="store_true", help="only show what is stored")
     nw.set_defaults(fn=cmd_news)
+
+    gh = sub.add_parser("gdelt-history",
+                        help="GDELT daily-file backfill (not the search API; weekdays use --max-days 5)")
+    gh.add_argument("--start", default=gdelt.HISTORY_START)
+    gh.add_argument("--end", default=None, help="YYYY-MM-DD, default yesterday UTC")
+    gh.add_argument("--max-days", type=int, default=None, help="stop after this many new days")
+    gh.set_defaults(fn=cmd_gdelt_history)
 
     sub.add_parser("build-site").set_defaults(fn=cmd_build_site)
     sub.add_parser("demo").set_defaults(fn=cmd_demo)

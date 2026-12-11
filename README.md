@@ -112,11 +112,18 @@ refuses is left alone until the next day). These lists only cover the last
 day or two, so HN's news history starts on the day collection started. It
 needs 4 weeks before its first test and months before the result means much.
 
-**Planned:** historical news from GDELT's raw data files. GDELT's search API
-was tried first, but it limits requests per IP address and refused GitHub's
-shared servers on the first request ("429 Too Many Requests"), so it isn't
-used. Before building the raw-file version: check file sizes and whether
-the files carry headlines.
+**History:** GDELT's published daily files, not the search API (that API
+limits requests per internet address and refused GitHub's shared runners).
+The 15-minute files have real page titles but are far too big (~0.5 GB a
+day). The daily files are ~30 MB and have no title, so the headline is the words
+in the article URL, and a company counts only when its name is in that
+headline. The eight-year backfill is a one-off, on a machine that is not a
+shared CI address. Weekdays only catch up the last few days:
+
+```bash
+python -m stocktracker gdelt-history              # resumes the full history
+python -m stocktracker gdelt-history --max-days 5 # what the weekday job runs
+```
 
 ## Automation
 
