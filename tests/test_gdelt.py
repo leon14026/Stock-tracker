@@ -47,11 +47,31 @@ def test_slug_and_match_keep_one_row_per_story():
     assert got.iloc[0].strftime("%Y-%m-%d") == "2026-12-10"
 
 
-def test_org_name_matches_and_short_alias_does_not_invent_a_bank():
+def test_org_list_alone_does_not_assign_the_ticker():
     pizza = _row("royal bank", "https://example.com/rudys-pizza-recruiting-new-norwich-staff/")
     bam = _row("brookfield asset management", "https://example.com/a/b/")
-    rows = gdelt.rows_from_gkg(_zip(HEADER + pizza + bam), "20261209", NAMES)
-    assert [r["ticker"] for r in rows] == ["BAM.TO"]
+    assert gdelt.rows_from_gkg(_zip(HEADER + pizza + bam), "20261209", NAMES) == []
+
+
+def test_broker_note_does_not_count_as_the_bank():
+    names = {"BMO.TO": ["Bank of Montreal", "BMO"], "RY.TO": ["Royal Bank of Canada", "RBC"]}
+    note = _row("bmo", "https://example.com/bmo-capital-cuts-pt-biontech.html")
+    own = _row("bmo", "https://example.com/bmo-reports-quarterly-profit-rise.html")
+    rows = gdelt.rows_from_gkg(_zip(HEADER + note + own), "20261209", names)
+    assert [r["title"] for r in rows] == ["bmo reports quarterly profit rise"]
+
+
+def test_missing_file_is_unknown_not_zero_news():
+    cal = pd.bdate_range("2025-06-02", "2025-08-29")
+    state = {"history": {"first_day": "2025-01-01", "last_day": "2025-12-31",
+                         "missing": ["20250616"]}}
+    f = news.build_features(pd.DataFrame(columns=news.COLUMNS), cal, ["SU.TO"], state, news.load_words())
+    gap = pd.Timestamp("2025-06-17")   # 23:59 UTC on the 16th counts the next session
+    assert f.loc[(gap, "SU.TO"), "hn_count"] != f.loc[(gap, "SU.TO"), "hn_count"]
+    later = gap + pd.tseries.offsets.BDay(19)
+    assert pd.isna(f.loc[(later, "SU.TO"), "hn_count"])
+    after = gap + pd.tseries.offsets.BDay(20)
+    assert f.loc[(after, "SU.TO"), "hn_count"] == 0.0
 
 
 def test_history_window_opens_coverage_before_sitemap_collection():

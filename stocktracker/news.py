@@ -21,8 +21,9 @@ WHERE THE NEWS COMES FROM (for now: company press releases)
 
   HISTORY: GDELT's daily raw files (stocktracker/gdelt.py), not the search
   API. The API limits requests per internet address and refused GitHub's
-  shared runners. The daily files are a one-off download. They are not the
-  same source as these press releases (any article that names the company).
+  shared runners. A company counts only when its name is in the headline.
+  Days with no file are unknown, not zero news. The weekday job fetches
+  the last few of those same files, so live scoring stays on this series.
 
 HOW WE STAY POLITE
   * robots.txt checked for each site; honest User-Agent naming this project.
@@ -414,7 +415,8 @@ def coverage_state() -> dict:
     hist = load_history()
     if hist.get("first_day") and hist.get("last_day"):
         state["history"] = {"first_day": hist["first_day"], "last_day": hist["last_day"],
-                            "days": len(hist.get("done", []))}
+                            "days": len(hist.get("done", [])),
+                            "missing": list(hist.get("missing") or [])}
     return state
 
 
@@ -426,7 +428,30 @@ def coverage_mask(state: dict, calendar: pd.DatetimeIndex, tickers: list[str]) -
     for first, last in _windows(state):
         ok |= (calendar >= pd.Timestamp(first) + pd.Timedelta(days=COVER_DAYS)) & \
               (calendar <= pd.Timestamp(last))
+    # A missing file is unknown. So is any later day whose 20-trading-day
+    # window would have counted that gap as zero headlines.
+    unknown = unknown_trading_days(state, calendar)
+    if len(unknown):
+        bad = pd.Series(calendar.isin(unknown), index=calendar)
+        bad = bad.rolling(20, min_periods=1).max().fillna(0).astype(bool)
+        ok &= ~bad.to_numpy()
     return pd.DataFrame({t: ok for t in tickers}, index=calendar)
+
+
+def unknown_trading_days(state: dict, calendar: pd.DatetimeIndex) -> pd.DatetimeIndex:
+    """Trading days whose news file was missing. A missing day is unknown,
+    not a day with zero headlines. The file date is stamped 23:59 UTC, so
+    the unknown session is the next one, same as a stored headline."""
+    missing = (state.get("history") or {}).get("missing") or []
+    stamps = []
+    for day in missing:
+        s = str(day).replace("-", "")
+        if len(s) == 8 and s.isdigit():
+            stamps.append(f"{s}T235900Z")
+    if not stamps or len(calendar) == 0:
+        return pd.DatetimeIndex([])
+    mapped = trading_date(pd.Series(stamps), pd.DatetimeIndex(calendar))
+    return pd.DatetimeIndex(mapped.dropna().unique())
 
 
 def build_features(heads: pd.DataFrame, calendar: pd.DatetimeIndex, tickers: list[str],
@@ -449,8 +474,20 @@ def build_features(heads: pd.DataFrame, calendar: pd.DatetimeIndex, tickers: lis
         S = g["s"].unstack().reindex(index=calendar, columns=tickers).fillna(0.0)
         E = g["e"].unstack().reindex(index=calendar, columns=tickers).fillna(0.0)
 
+    # A missing file is unknown. Leave it blank, and blank any later day
+    # whose 5- or 20-day window would have treated that gap as zero news.
+    unknown = unknown_trading_days(state, calendar)
+    if len(unknown):
+        N.loc[N.index.isin(unknown)] = np.nan
+        S.loc[S.index.isin(unknown)] = np.nan
+        E.loc[E.index.isin(unknown)] = np.nan
+
     def roll(df, n):
-        return df.rolling(n, min_periods=1).sum()
+        filled = df.fillna(0).rolling(n, min_periods=1).sum()
+        if not df.isna().to_numpy().any():
+            return filled
+        bad = df.isna().rolling(n, min_periods=1).max().fillna(0)
+        return filled.where(bad == 0)
 
     n5, n20 = roll(N, 5), roll(N, 20)   # 20 trading days ~ the 4 weeks we require
     s5, s20 = roll(S, 5), roll(S, 20)

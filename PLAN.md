@@ -42,20 +42,25 @@ conditions, not dates.
   Extras field) but one file is ~6 MB and a day is ~0.5 GB, so 2018–2026 is
   over a terabyte. Not usable here or on Actions.
 - Daily GKG 1.0 files (`data.gdeltproject.org/gkg/YYYYMMDD.gkg.csv.zip`) are
-  ~3–32 MB each. No page title: the headline is the words in the URL, and the
-  company comes from GDELT's organization list. The file has a date and no
-  time, so each row is stamped 23:59 UTC (after the Toronto close).
-- One-off command, not in the weekday workflow:
-  `python -m stocktracker gdelt-history`
-  It stops if a download is refused (403/429). Matched rows go to
-  `news/YYYY-MM.csv.gz` with source `gdelt`. This is every article that
-  names the company, not only the press releases the live job reads.
+  ~3–32 MB each. No page title: the headline is the words in the URL. A
+  company counts only when its name is in that headline. GDELT's organization
+  list only decides which lines are worth reading. A short alias followed by
+  "capital" (BMO Capital, RBC Capital) is the broker, not the subject.
+  The file has a date and no time, so each row is stamped 23:59 UTC (after
+  the Toronto close).
+- `python -m stocktracker gdelt-history` stops if a download is refused
+  (403/429). Matched rows go to `news/YYYY-MM.csv.gz` with source `gdelt`.
+  The weekday workflow runs it with `--max-days 5` so live collection stays
+  on the same daily files as this history (one published file, not the
+  search API). Press-release sitemaps still run alongside it.
 - `reports/gdelt_state.json` records which days are done so a stopped run
   can continue. HN treats that span as covered (after the usual 4 weeks).
-- Done for 2018-09-01 through 2026-12-10: 3,003 days, about 767,000
-  headlines in `news/` (37 MB). 20 days have no file on GDELT, including
-  2025-06-14 through 2025-07-01; those days count as no matching headline.
-  Slugs are often a real headline and sometimes just a roundup title.
+  Days with no file are unknown, not zero headlines, and so is any later
+  session whose 20-day window includes one of those days.
+- Done for 2018-09-01 through 2026-12-10: 3,003 days, 165,436 headlines
+  kept after headline matching. 20 days have no file on GDELT, including
+  2025-06-14 through 2025-07-01. The ticker is GIB-A.TO (CGI Inc / CGI),
+  not CGI.TO. Slugs are often a real headline and sometimes just a roundup title.
 
 ## Rest of the tracker
 

@@ -4,9 +4,10 @@ WHY NOT THE SEARCH API
   api.gdeltproject.org limits requests per internet address and answered
   GitHub's shared runners with HTTP 429 on the first request. Raw files on
   data.gdeltproject.org are ordinary downloads of files GDELT already
-  publishes. This does not run in GitHub Actions: eight years is tens of
-  gigabytes and a long job. Run it once, here or on any machine that is
-  not a shared CI address, then commit the matched headlines.
+  publishes. The eight-year backfill is a long job (tens of gigabytes
+  downloaded and thrown away). Run it once, on a machine that is not a
+  shared CI address, then commit the matched headlines. The weekday
+  workflow only fetches the last few days, one published file at a time.
 
 WHICH FILES
   Daily GKG 1.0: https://data.gdeltproject.org/gkg/YYYYMMDD.gkg.csv.zip
@@ -27,10 +28,21 @@ TIMING
   23:59 UTC. That is after the 4 pm Toronto close, so the headline counts
   for the next trading day (the safe side, same as GlobeNewswire).
 
+MATCHING
+  A company counts only when its name is in the headline (the URL words).
+  GDELT's organization list is a hint used to skip irrelevant lines, not
+  a reason to store the row. A short alias followed by "capital" is the
+  broker (BMO Capital, RBC Capital) writing about someone else.
+
+  Days GDELT never published are missing, not quiet. They stay out of
+  the coverage window, and so does any later day whose rolling window
+  would have counted that gap as zero headlines.
+
 THIS IS NOT THE SAME AS THE LIVE SITEMAPS
   Live collection reads Newswire.ca and GlobeNewswire press releases.
-  These files are any article whose organization list or URL names one of
-  our companies. Same storage columns, same word list, different source.
+  These files are any article whose headline names one of our companies.
+  The weekday job also fetches recent daily files, so the live series
+  stays on the same source as this history. Same storage columns.
 """
 
 from __future__ import annotations
@@ -103,6 +115,28 @@ def slug_title(url: str) -> str:
     return " ".join(words)
 
 
+def headline_tickers(title: str, names: dict[str, list[str]]) -> list[str]:
+    """Tickers whose name is in the headline.
+
+    A short alias (RBC, BMO) counts only when it is the subject. Followed by
+    "capital" it is the broker writing about someone else, so it does not count.
+    A longer name ("Bank of Montreal") still counts.
+    """
+    text = news._norm(title)
+    found = []
+    for ticker, aliases in names.items():
+        hits = [a for a in aliases if news._norm(a) in text]
+        if not hits:
+            continue
+        if any(len(a.strip()) > 4 for a in hits):
+            found.append(ticker)
+            continue
+        if all(f"{news._norm(a).strip()} capital" in text for a in hits):
+            continue
+        found.append(ticker)
+    return found
+
+
 def rows_from_gkg(blob: bytes, day: str, names: dict[str, list[str]]) -> list[dict]:
     """Matched headlines in one daily file. `day` is YYYYMMDD."""
     needle = _needles(names)
@@ -122,25 +156,55 @@ def rows_from_gkg(blob: bytes, day: str, names: dict[str, list[str]]) -> list[di
                 # Themes and locations are long and are not who the article is about.
                 if needle.search((parts[6] + " " + parts[10]).lower()) is None:
                     continue
-                orgs = [o.strip() for o in parts[6].split(";") if o.strip()]
                 urls = split_urls(parts[10])
                 title, url = "", urls[0] if urls else ""
                 for u in urls:
                     t = slug_title(u)
                     if len(t) > len(title):
                         title, url = t, u
-                tickers = set(news.match(title, [], names)) if title else set()
-                for org in orgs:
-                    tickers.update(news.match(org, [], names))
+                # The organization list is only a hint that a line might matter.
+                # The company is whoever the headline itself names. "bmo capital
+                # cuts pt biontech" is a note about BioNTech, not Bank of Montreal.
+                tickers = headline_tickers(title, names) if title else []
                 if not tickers or not url:
                     continue
-                if not title:
-                    title = slug_title(url) or orgs[0].lower()
                 for ticker in tickers:
                     found.setdefault((ticker, title), {
                         "seendate": seendate, "ticker": ticker, "title": title,
                         "source": SOURCE, "url": url})
     return list(found.values())
+
+
+def refit_stored(names: dict[str, list[str]] | None = None) -> tuple[int, int]:
+    """Reassign stored gdelt rows from the headline. Press-release rows stay.
+    Returns (gdelt rows kept, gdelt rows removed)."""
+    names = names or news.load_names()
+    before = after = 0
+    if not news.NEWS_DIR.exists():
+        return 0, 0
+    for path in sorted(news.NEWS_DIR.glob("*.csv.gz")):
+        df = pd.read_csv(path, dtype=str, keep_default_na=False)
+        if "source" not in df.columns or df.empty:
+            continue
+        other = df[df["source"] != SOURCE]
+        gd = df[df["source"] == SOURCE]
+        before += len(gd)
+        rows = []
+        seen = set()
+        for rec in gd.to_dict("records"):
+            key = (rec["seendate"], rec["title"], rec["url"])
+            if key in seen:
+                continue
+            seen.add(key)
+            for ticker in headline_tickers(rec["title"], names):
+                rows.append({"seendate": rec["seendate"], "ticker": ticker,
+                             "title": rec["title"], "source": SOURCE, "url": rec["url"]})
+        after += len(rows)
+        both = pd.concat([other, pd.DataFrame(rows, columns=news.COLUMNS)], ignore_index=True)
+        both = both.drop_duplicates(["ticker", "url", "title"])
+        month = path.name[:7]  # YYYY-MM
+        news._write_month(month, both)
+    return after, before - after
 
 
 def _default_open(url: str) -> bytes:

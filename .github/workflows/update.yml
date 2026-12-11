@@ -60,6 +60,11 @@ jobs:
         timeout-minutes: 5
         run: python -m stocktracker news
 
+      - name: GDELT daily file (published file, not the search API; stops if refused)
+        continue-on-error: true
+        timeout-minutes: 20
+        run: python -m stocktracker gdelt-history --max-days 5
+
       - name: Cache downloaded model weights
         uses: actions/cache@v4
         with:

@@ -115,11 +115,14 @@ needs 4 weeks before its first test and months before the result means much.
 **History:** GDELT's published daily files, not the search API (that API
 limits requests per internet address and refused GitHub's shared runners).
 The 15-minute files have real page titles but are far too big (~0.5 GB a
-day). The daily files are ~30 MB and have no title, so the headline is taken
-from the article URL. One-off, on a machine that is not a shared CI address:
+day). The daily files are ~30 MB and have no title, so the headline is the words
+in the article URL, and a company counts only when its name is in that
+headline. The eight-year backfill is a one-off, on a machine that is not a
+shared CI address. Weekdays only catch up the last few days:
 
 ```bash
-python -m stocktracker gdelt-history    # resumes; not part of the daily workflow
+python -m stocktracker gdelt-history              # resumes the full history
+python -m stocktracker gdelt-history --max-days 5 # what the weekday job runs
 ```
 
 ## Automation

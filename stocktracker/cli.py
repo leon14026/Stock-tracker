@@ -215,8 +215,8 @@ def cmd_news(a):
 
 
 def cmd_gdelt_history(a):
-    """One-off backfill from GDELT's published daily files. Not the search API,
-    and not part of the weekday GitHub Actions run."""
+    """Backfill from GDELT's published daily files. Not the search API.
+    The weekday job passes --max-days 5; a full history is a one-off."""
     gdelt.backfill(start=a.start, end=a.end, max_days=a.max_days)
 
 
@@ -291,7 +291,7 @@ def main(argv=None):
     nw.set_defaults(fn=cmd_news)
 
     gh = sub.add_parser("gdelt-history",
-                        help="one-off backfill from GDELT daily raw files (not the search API)")
+                        help="GDELT daily-file backfill (not the search API; weekdays use --max-days 5)")
     gh.add_argument("--start", default=gdelt.HISTORY_START)
     gh.add_argument("--end", default=None, help="YYYY-MM-DD, default yesterday UTC")
     gh.add_argument("--max-days", type=int, default=None, help="stop after this many new days")
