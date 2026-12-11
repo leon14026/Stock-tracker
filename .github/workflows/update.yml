@@ -34,7 +34,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
+      # Start from the latest main, not the commit that triggered this run:
+      # runs queue one at a time, and the run before may have saved results.
       - uses: actions/checkout@v4
+        with:
+          ref: main
 
       - uses: actions/setup-python@v5
         with:
@@ -103,7 +107,7 @@ jobs:
           git add -A news 2>/dev/null || true
           if git diff --cached --quiet; then echo "Nothing to commit"; else
             git commit -m "Scoreboard update $(date -u +%Y-%m-%d)"
-            git pull --rebase --autostash && git push
+            git pull --rebase --autostash -X theirs && git push
           fi
 
       - uses: actions/configure-pages@v5
