@@ -1,8 +1,17 @@
 {
-"last_run": "2026-12-11T03:34",
-"months": {},
-"requests_last_run": 3,
-"status": "stopped politely: GDELT returned HTTP 429",
-"windows_fetched": 0,
-"windows_total": 4700
+"days": {
+"2026-12-10": {
+"new": 26,
+"ok": true,
+"sources": {
+"globenewswire": "ok: 608 releases",
+"newswire": "ok: 443 releases"
+}
+}
+},
+"first_day": "2026-12-10",
+"last_day": "2026-12-10",
+"last_run": "2026-12-11T04:38",
+"requests_last_run": 9,
+"status": "ok"
 }
