@@ -1,0 +1,8 @@
+{
+"last_run": "2026-12-11T03:34",
+"months": {},
+"requests_last_run": 3,
+"status": "stopped politely: GDELT returned HTTP 429",
+"windows_fetched": 0,
+"windows_total": 4700
+}
