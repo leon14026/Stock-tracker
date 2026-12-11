@@ -62,6 +62,11 @@ def test_history_window_opens_coverage_before_sitemap_collection():
     assert f.loc[pd.Timestamp("2018-10-01"), "SU.TO"].notna().all()
 
 
+def test_span_does_not_cover_a_gap_before_a_later_finished_day():
+    done = {"20180901", "20180902", "20261208"}
+    assert gdelt._span(done, set(), "2018-09-01", "2026-12-10") == ("2018-09-01", "2018-09-02")
+
+
 def test_backfill_stops_on_429_and_keeps_earlier_days(tmp_path, monkeypatch):
     monkeypatch.setattr(news, "NEWS_DIR", tmp_path / "news")
     monkeypatch.setattr(news, "STATE_FILE", tmp_path / "news_state.json")

@@ -52,6 +52,10 @@ conditions, not dates.
   names the company, not only the press releases the live job reads.
 - `reports/gdelt_state.json` records which days are done so a stopped run
   can continue. HN treats that span as covered (after the usual 4 weeks).
+- Done for 2018-09-01 through 2026-12-10: 3,003 days, about 767,000
+  headlines in `news/` (37 MB). 20 days have no file on GDELT, including
+  2025-06-14 through 2025-07-01; those days count as no matching headline.
+  Slugs are often a real headline and sometimes just a roundup title.
 
 ## Rest of the tracker
 

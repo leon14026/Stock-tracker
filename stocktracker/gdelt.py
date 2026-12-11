@@ -173,14 +173,27 @@ def fetch_day(day: str, opener=_default_open, sleep=time.sleep) -> bytes | None:
     return None
 
 
-def _span(done: list[str]) -> tuple[str | None, str | None]:
-    if not done:
+def _iso(day: str) -> str:
+    return day if "-" in day else f"{day[:4]}-{day[4:6]}-{day[6:]}"
+
+
+def _span(done: set[str], missing: set[str], start: str, end: str) -> tuple[str | None, str | None]:
+    """Coverage runs from `start` through the first day we have not handled.
+
+    A later day that was read on an earlier run must not make the gap in
+    between look covered.
+    """
+    first = last = None
+    for d in pd.date_range(start, end, freq="D"):
+        key = d.strftime("%Y%m%d")
+        if key not in done and key not in missing:
+            break
+        if first is None:
+            first = key
+        last = key
+    if first is None:
         return None, None
-
-    def iso(day: str) -> str:
-        return day if "-" in day else f"{day[:4]}-{day[4:6]}-{day[6:]}"
-
-    return iso(done[0]), iso(done[-1])
+    return _iso(first), _iso(last)
 
 
 def _process_day(day: str):
@@ -267,7 +280,7 @@ def backfill(start: str = HISTORY_START, end: str | None = None, max_days: int |
                         done.add(day)
                     finished += 1
                     ordered = sorted(done)
-                    first, last = _span(ordered)
+                    first, last = _span(done, missing, start, end)
                     state.update(done=ordered, missing=sorted(missing), rows_stored=added,
                                  first_day=first, last_day=last, start=start, end=end,
                                  status="running",
@@ -280,7 +293,7 @@ def backfill(start: str = HISTORY_START, end: str | None = None, max_days: int |
                 for fut in futs:
                     fut.cancel()
     ordered = sorted(done)
-    first, last = _span(ordered)
+    first, last = _span(done, missing, start, end)
     if stopped:
         status = stopped
     else:
