@@ -89,18 +89,22 @@ def new_signals(dataset_for: Callable[[int], pd.DataFrame], settings: dict,
         if style.weekly and last.dayofweek != 4 and not force_weekly:
             continue
         log = load_log(style.name)
-        if (log["signal_date"] == str(last.date())).any():
-            continue  # already logged
-        today = ds.xs(last, level="Date")
+        # Only models with no picks logged for this date yet: a model added
+        # later (or a forecast that finished late) can still join the day,
+        # but nothing already logged is ever rewritten.
+        done = set(log.loc[log["signal_date"] == str(last.date()), "model"])
+        todo = [m for m in all_models(settings) if m not in done
+                and not (m in models.NEWS_MODELS and not style.weekly)]
+        if not todo:
+            continue
+        today = model.day_rows(ds, last)
         rows = []
-        for name in all_models(settings):
-            if name in models.NEWS_MODELS and not style.weekly:
-                continue  # news is refreshed weekly
+        for name in todo:
             key = (name, style.hold_days)
             if key not in fitted:
                 fitted[key] = model.fit_full(ds, name, style.hold_days)
             prob = pd.Series(fitted[key].predict_proba(today[features.FEATURES])[:, 1],
-                             index=today.index)
+                             index=today.index.get_level_values("ticker"))
             picks = prob[prob >= settings["min_prob"]].nlargest(style.top_n)
             for ticker, pr in picks.items():
                 rows.append({"signal_date": str(last.date()), "model": name, "ticker": ticker,

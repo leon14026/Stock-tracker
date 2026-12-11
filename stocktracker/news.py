@@ -498,11 +498,15 @@ class NewsModel:
         self.table = feature_table()
 
     def _join(self, X: pd.DataFrame) -> pd.DataFrame:
+        from .model import require_date_index
+        require_date_index(X.index, "HN news features")
         F = self.table.reindex(X.index)
         F.columns = NEWS_FEATURES
         return pd.concat([X, F], axis=1)
 
     def covered(self, index: pd.Index) -> np.ndarray:
+        from .model import require_date_index
+        require_date_index(index, "HN news features")
         return self.table.reindex(index).notna().all(axis=1).to_numpy()
 
     def fit(self, X, y):

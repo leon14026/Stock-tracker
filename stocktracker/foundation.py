@@ -81,10 +81,15 @@ class CachedForecast:
         return self
 
     def predict_proba(self, X):
+        from .model import require_date_index
+        require_date_index(X.index, f"{self.name} forecasts")
+        # no forecast for a row = 0, i.e. never picked (sits out), not "strong down"
         s = self.cache[self.col].reindex(X.index).fillna(0.0).to_numpy(dtype=float)
         return np.column_stack([1 - s, s])
 
     def covered(self, index: pd.Index) -> np.ndarray:
+        from .model import require_date_index
+        require_date_index(index, f"{self.name} forecasts")
         return index.isin(self.cache.index)
 
 

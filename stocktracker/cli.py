@@ -102,8 +102,9 @@ def cmd_watchlist(a):
     ds = proj.dataset(style.hold_days)
     m = model.fit_full(ds, a.model, style.hold_days)
     last = ds.index.get_level_values("Date").max()
-    today = ds.xs(last, level="Date").copy()
+    today = model.day_rows(ds, last).copy()
     today["prob"] = m.predict_proba(today[features.FEATURES])[:, 1]
+    today.index = today.index.get_level_values("ticker")
     picks = today[today["prob"] >= s["min_prob"]].nlargest(style.top_n, "prob")
     print(f"\n{a.model} | {style.name}: {style.describe()} | data to {last.date()}\n")
     if picks.empty:

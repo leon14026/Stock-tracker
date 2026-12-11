@@ -1,0 +1,98 @@
+"""Live paper-trading plumbing: models that look things up by date (Kronos,
+Chronos, HN) must work on the live picking day, and a day can gain a model
+that was missing, but only before the next open and without duplicates."""
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from stocktracker import config as cfg
+from stocktracker import features, foundation, model, models, news, paper, synthetic
+
+
+@pytest.fixture
+def live(tmp_path, monkeypatch):
+    monkeypatch.setattr(foundation, "CACHE_DIR", tmp_path / "forecasts")
+    monkeypatch.setattr(paper, "PAPER_DIR", tmp_path / "paper")
+    bars, mkt = synthetic.make_bars(n_tickers=8, n_days=320, seed=5)
+    ds = {h: features.build_dataset(bars, mkt, hold_days=h) for h in (1, 5)}
+    s = cfg.load()
+    s.update(models=["gbm"], foundation_models=["kronos"], news_models=[],
+             styles={"daily": cfg.Style("daily", weekly=False, hold_days=1, top_n=3)})
+    last = ds[1].index.get_level_values("Date").max()
+    news.set_table(None)
+    yield s, ds, last
+    news.set_table(None)
+
+
+def _cache_for(ds, last, p_by_ticker):
+    idx = model.day_rows(ds[1], last).index
+    df = pd.DataFrame({"p1": [p_by_ticker.get(t, 0.1) for t in idx.get_level_values("ticker")]},
+                      index=idx)
+    df["p5"] = df["p1"]
+    foundation.save_cache("kronos", df)
+
+
+def test_cached_models_refuse_ticker_only_rows(live):
+    s, ds, last = live
+    _cache_for(ds, last, {})
+    m = models.make("kronos", hold_days=1)
+    with pytest.raises(ValueError, match="day_rows"):
+        m.predict_proba(ds[1].xs(last, level="Date")[features.FEATURES])
+    hn = news.NewsModel(1)
+    with pytest.raises(ValueError, match="day_rows"):
+        hn.covered(ds[1].xs(last, level="Date").index)
+
+
+def test_paper_run_logs_kronos_picks_from_the_cache(live):
+    s, ds, last = live
+    _cache_for(ds, last, {"SYN03.TO": 0.9, "SYN05.TO": 0.8})
+    before_open = last + pd.Timedelta(hours=18)
+    paper.new_signals(lambda h: ds[h], s, now=before_open)
+    log = paper.load_log("daily")
+    k = log[log["model"] == "kronos"]
+    assert list(k["ticker"]) == ["SYN03.TO", "SYN05.TO"]
+    assert list(k["prob"]) == [0.9, 0.8]
+
+
+def test_a_day_can_gain_a_missing_model_without_duplicates(live):
+    s, ds, last = live
+    evening, night = last + pd.Timedelta(hours=18), last + pd.Timedelta(hours=23)
+    after_open = (last + pd.offsets.BDay(1)).normalize() + pd.Timedelta(hours=9, minutes=31)
+    # first run: kronos had no forecast for this date yet -> no kronos picks
+    paper.new_signals(lambda h: ds[h], s, now=evening)
+    log1 = paper.load_log("daily")
+    assert "kronos" not in set(log1["model"])
+    n_gbm = (log1["model"] == "gbm").sum()
+    # forecast finishes later the same night: kronos joins, gbm is untouched
+    _cache_for(ds, last, {"SYN01.TO": 0.95})
+    paper.new_signals(lambda h: ds[h], s, now=night)
+    log2 = paper.load_log("daily")
+    assert (log2["model"] == "gbm").sum() == n_gbm
+    assert list(log2.loc[log2["model"] == "kronos", "ticker"]) == ["SYN01.TO"]
+    pd.testing.assert_frame_equal(log2.iloc[:len(log1)].reset_index(drop=True),
+                                  log1.reset_index(drop=True), check_dtype=False)
+    # after the next open nothing may be added (that would peek at the entry)
+    foundation.save_cache("chronos", foundation.load_cache("kronos"))   # would pick SYN01
+    s2 = dict(s, foundation_models=["kronos", "chronos"])
+    paper.new_signals(lambda h: ds[h], s2, now=after_open)
+    assert len(paper.load_log("daily")) == len(log2)
+    paper.new_signals(lambda h: ds[h], s2, now=night)                    # control: before open it would
+    assert "chronos" in set(paper.load_log("daily")["model"])
+
+
+def test_hn_live_rows_use_the_news(live):
+    """HN on the live day must see that day's news features (not NaN)."""
+    s, ds, last = live
+    data = ds[1]
+    cal = data.index.get_level_values("Date").unique()
+    tickers = list(data.index.get_level_values("ticker").unique())
+    state = {"first_day": str(cal[0].date()), "last_day": str(cal[-1].date()), "days": {}}
+    heads = pd.DataFrame([{"seendate": (last + pd.Timedelta(hours=15)).strftime("%Y%m%dT%H%M%SZ"),
+                           "ticker": "SYN02.TO", "title": "SYN02 shares surge", "source": "x", "url": "u"}])
+    news.set_table(news.build_features(heads, pd.DatetimeIndex(cal), tickers, state))
+    hn = news.NewsModel(1)
+    today = model.day_rows(data, last)
+    joined = hn._join(today[features.FEATURES])
+    assert joined["hn_sent"].notna().all()
+    assert joined.loc[(last, "SYN02.TO"), "hn_sent"] == 1.0

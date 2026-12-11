@@ -21,6 +21,20 @@ from . import models
 from .features import FEATURES, TARGET, TARGET_RET
 
 
+def day_rows(data: pd.DataFrame, date: pd.Timestamp) -> pd.DataFrame:
+    """All stocks' rows for one date, KEEPING the (Date, ticker) index.
+    Models that look things up by date (pretrained forecasts, HN's news)
+    need the date; `data.xs(date)` would drop it."""
+    return data[data.index.get_level_values("Date") == date]
+
+
+def require_date_index(index: pd.Index, who: str):
+    """Fail loudly instead of silently scoring every stock 0."""
+    if not isinstance(index, pd.MultiIndex) or "Date" not in index.names:
+        raise ValueError(f"{who} needs rows indexed by (Date, ticker); got {list(index.names)}. "
+                         "Use model.day_rows(), not .xs().")
+
+
 def dev_only(data: pd.DataFrame, holdout_start: pd.Timestamp, hold_days: int) -> pd.DataFrame:
     """Rows before the holdout, minus the last few whose trades would finish
     inside the holdout (otherwise holdout prices leak into training)."""
