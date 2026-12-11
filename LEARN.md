@@ -240,3 +240,53 @@ something fails before trying again.
 Safe path while you study: **build + paper-trade this freely**. Before using
 real money, even weekly, get a quick answer from an advisor, keep it small,
 use no margin, and keep records of every trade for your tax return.
+
+
+## 13. Glossary (grows as we go)
+
+Plain-language meanings of the machine learning terms used in this project.
+New terms get added here when they first come up.
+
+**The basics**
+- **Feature**: one input signal the model looks at, such as the last 5 days' return. We use 23 price features (plus 7 news ones for HN).
+- **Target (label)**: the thing we want to predict. Here: did this stock's trade beat the 0.10% cost?
+- **Training**: letting a model look at past examples and adjust itself until its predictions fit them.
+- **Weights (parameters)**: the numbers a model learns during training. Logistic regression has one per feature. Deep networks have millions.
+- **Hyperparameters**: settings *we* choose before training, not learned: logreg's `C` (how hard it's pushed to keep weights small), how deep a forest's trees may grow, how many trees to build.
+- **Probability / score**: how likely the model thinks a trade will win (0 to 1). We only pick stocks at 50% or higher.
+
+**The models**
+- **Logistic regression (logreg)**: gives each feature a weight, adds them up, and turns the total into a probability. Simple and hard to overfit.
+- **Decision tree**: a flowchart of yes/no questions about the features ("was yesterday's return below -2%?") ending in a prediction.
+- **Random forest (rf)**: many shallow trees trained on random slices of the data, then averaged.
+- **Gradient boosting (gbm)**: trees built one after another, each one fixing the previous ones' mistakes.
+- **Rule model**: no learning at all, just a fixed rule (momentum, reversal, random). The baselines to beat.
+- **Pretrained (foundation) model**: a big model someone else already trained on huge amounts of data (Kronos, Chronos). We only run it, we don't train it.
+- **Deep learning**: neural networks with many layers and millions of weights. Powerful with huge datasets, easy to fool with small noisy ones.
+- **Fine-tuning**: continuing to train a pretrained model on your own data. Needs a GPU.
+- **GPU vs CPU**: a CPU is a general chip. A GPU does thousands of simple maths operations at once, which is what neural networks need. GitHub's runners only have CPUs; Google Colab can give you a GPU.
+
+**Testing fairly**
+- **Overfitting**: memorising noise in the training data instead of real patterns. It looks brilliant in testing and fails live. The main danger in stock models.
+- **Walk-forward validation**: train on the past only, predict the next block (about 3 months), slide forward, repeat. Like an exam on questions the model hasn't seen.
+- **Embargo**: skipping a few days between training and testing so a trade that's still open can't leak the answer.
+- **Leakage**: any way the model gets to peek at information it wouldn't have had at the time. Also called look-ahead. Being scored on its own training data is leakage too.
+- **In-sample vs out-of-sample**: in-sample is the data a model trained on (flattering). Out-of-sample is data it hasn't seen (honest).
+- **Holdout**: a slice of history (here from 1 Dec 2025) locked away and tested exactly once at the end.
+- **AUC**: how well the model ranks winners above losers. 0.5 is a coin flip; steadily above about 0.52 is already unusual in stocks.
+- **Survivorship bias**: testing only on companies that are big today, which flatters every result, because failures aren't in the list.
+- **Baseline**: something simple to beat (buy everything, hold XIU, random picks). A model that can't beat these isn't useful.
+
+**Combining models**
+- **Ensemble (blend)**: averaging several models' scores into one.
+- **Stacking**: feeding one model's predictions into another model as inputs. The predictions must be walk-forward ones, or it leaks.
+- **Residual**: what a model got wrong (actual minus predicted). A second model can be trained to predict it.
+- **Twin**: HN's no-news copy: the same model trained on the same rows without the news numbers. Any gap between them is the news.
+
+**The data pipeline**
+- **Sitemap**: a list of a site's pages that the site publishes for crawlers.
+- **robots.txt**: a file where a site says what automated programs may and may not read. We always check it first.
+- **Scraping, politely**: reading a site slowly, with an honest name, and stopping if it says no.
+- **GDELT**: a free archive of news articles from around the world, published as daily files.
+- **Cron**: a schedule written in a compact format (`30 22 * * 1-5` means 22:30 UTC, Monday to Friday).
+- **Idempotent**: safe to run twice. Our paper-trading step is: picks already logged are never changed.
