@@ -1,14 +1,14 @@
 ticker,names
-RY.TO,Royal Bank of Canada
+RY.TO,Royal Bank of Canada|RBC
 TD.TO,Toronto-Dominion|TD Bank
 BNS.TO,Bank of Nova Scotia|Scotiabank
-BMO.TO,Bank of Montreal|BMO Financial
+BMO.TO,Bank of Montreal|BMO Financial|BMO
 CM.TO,Canadian Imperial Bank of Commerce|CIBC
 NA.TO,National Bank of Canada
 MFC.TO,Manulife
 SLF.TO,Sun Life
 IFC.TO,Intact Financial
-POW.TO,Power Corporation of Canada|Power Corp of Canada
+POW.TO,Power Corporation of Canada|Power Corp of Canada|Power Corporation
 BN.TO,Brookfield Corporation|Brookfield Corp
 BAM.TO,Brookfield Asset Management
 ENB.TO,Enbridge
@@ -29,7 +29,7 @@ FM.TO,First Quantum
 CCO.TO,Cameco
 K.TO,Kinross
 CNR.TO,Canadian National Railway|CN Rail
-CP.TO,Canadian Pacific
+CP.TO,Canadian Pacific|CPKC
 WCN.TO,Waste Connections
 TFII.TO,TFI International
 SHOP.TO,Shopify

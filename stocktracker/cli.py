@@ -199,8 +199,7 @@ def cmd_news(a):
     """Harbinger Northwire: collect headlines politely (time-boxed)."""
     s = cfg.load()
     if not a.no_collect:
-        budget = (a.minutes or s.get("news_budget_minutes", 25)) * 60
-        news.collect(budget_s=budget, refresh_recent=True if a.refresh else None)
+        news.collect()
     st = news.load_state()
     heads = news.load_headlines()
     print(f"Stored headlines: {len(heads)} | status: {st.get('status')}")
@@ -209,7 +208,7 @@ def cmd_news(a):
         sample = heads.sort_values("seendate").tail(5)
         for _, r in sample.iterrows():
             sc, earn = news.score_title(r["title"], w)
-            print(f"  {r['seendate'][:8]} {r['ticker']:<9} {sc:+.2f}{' E' if earn else '  '} {r['title'][:90]}")
+            print(f"  {r['seendate'][:8]} {r['ticker']:<10} {sc:+.2f}{' E' if earn else '  '} {r['title'][:90]}")
 
 
 def cmd_build_site(a, proj=None):
@@ -278,9 +277,7 @@ def main(argv=None):
     mc.add_argument("--no-collect", action="store_true", help="only use the picks file")
     mc.set_defaults(fn=cmd_market_call)
 
-    nw = sub.add_parser("news", help="Harbinger Northwire: collect + score headlines (polite, time-boxed)")
-    nw.add_argument("--minutes", type=float, help="time budget (default: settings news_budget_minutes)")
-    nw.add_argument("--refresh", action="store_true", help="re-read recent months even if not Friday")
+    nw = sub.add_parser("news", help="Harbinger Northwire: read press-release sitemaps (polite) + show stored headlines")
     nw.add_argument("--no-collect", action="store_true", help="only show what is stored")
     nw.set_defaults(fn=cmd_news)
 

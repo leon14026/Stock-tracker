@@ -148,7 +148,7 @@ TEMPLATE = r"""<!DOCTYPE html>
 
   <section id="hn">
     <h2>Harbinger Northwire: does the news help?</h2>
-    <p class="sub">Our own experiment. Every week HN reads the headlines about each company, scores them
+    <p class="sub">Our own experiment. HN reads Canadian companies' press releases every weekday, scores the headlines
       with our own word list, and adds that to our best model. The real question is whether it beats the
       same model run without news, on the very same days.</p>
     <div id="hn-body"></div>
@@ -216,7 +216,7 @@ function meta() {
     `Every trade pays ${D.cost_pct.toFixed(2)}% round trip for spread, slippage and fees.`;
   document.getElementById('model-list').innerHTML = ALL.map(m =>
     `<dt>${sw(m)}${m}</dt><dd>${D.descriptions[m]} (${kind(m)})</dd>`).join('') +
-    `<dt>hn (Harbinger Northwire)</dt><dd>Reads each company's headlines weekly (from the free GDELT news database, one polite request every 6 seconds), scores them with our own word list, and adds news volume, mood, change in mood and earnings mentions to ${D.hn_base}. Long-dashed line in ${D.hn_base}'s colour.</dd>` +
+    `<dt>hn (Harbinger Northwire)</dt><dd>Reads Canadian companies' press releases every weekday (from the news sitemaps Newswire.ca and GlobeNewswire publish for crawlers, about 9 polite requests a day), scores the headlines with our own word list, and adds news volume, mood, change in mood and earnings mentions to ${D.hn_base}. Long-dashed line in ${D.hn_base}'s colour.</dd>` +
     `<dt>† Pretrained models</dt><dd>Kronos and Chronos learned from huge public datasets that may include the years tested here, so their backtests can be flattered. Their live paper trades are the clean test.</dd>`;
   document.getElementById('foot').innerHTML =
     `Educational project, not financial advice. Paper trades only; nothing here is a recommendation to buy or sell. ` +
@@ -396,9 +396,8 @@ function renderHN() {
   const el = document.getElementById('hn-body');
   if (!(D.nm || []).length) { el.closest('section').style.display = 'none'; return; }
   const n = D.news || {};
-  const done = n.windows_total ? n.windows_fetched / n.windows_total : 0;
   let html = `<div class="meta" style="margin-bottom:12px">${[
-    `News history collected: ${(done * 100).toFixed(0)}%`,
+    n.first_day ? `Collecting since ${n.first_day} (${n.days_collected} days)` : 'Collection starts with the next weekday run',
     n.last_run ? `Last read ${n.last_run.replace('T', ' ')} UTC` : 'Not run yet',
     n.status ? `Status: ${n.status}` : ''].filter(Boolean).map(t => `<span class="chip">${t}</span>`).join('')}</div>`;
   if (!D.styles[style] || !style.startsWith('weekly')) {
@@ -408,7 +407,7 @@ function renderHN() {
   const lb = D.leaderboard;
   const r = lb && lb.rows.find(x => x.style === style && NM(x.model));
   if (!r || r.twin_avg_net_pct == null) {
-    html += `<div class="empty">Still collecting news history (a little every weekday, politely). The head-to-head test appears once enough weeks are covered.</div>`;
+    html += `<div class="empty">HN only has news from the day collection started, so it needs at least 4 weeks of collected releases before its first test, and months before the result means much.</div>`;
   } else {
     const lift = r.avg_net_pct - r.twin_avg_net_pct;
     html += `<div class="cards">

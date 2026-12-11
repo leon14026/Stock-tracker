@@ -34,11 +34,19 @@ def test_score_title():
     assert news.score_title("Loblaw's profit rises", WORDS)[0] == 1.0       # possessive stripped
 
 
-def test_queries_cover_the_universe():
+def test_names_cover_the_universe_and_matching():
     from stocktracker import data
-    q = news.load_queries()
-    assert set(data.load_universe()) <= set(q)
-    assert q["TD.TO"] == '("Toronto-Dominion" OR "TD Bank") sourcelang:english'
+    names = news.load_names()
+    assert set(data.load_universe()) <= set(names)
+    assert news.ticker_from_symbol("Toronto:CP") == "CP.TO"
+    assert news.ticker_from_symbol("TSX:TECK.B") == "TECK-B.TO"
+    assert news.ticker_from_symbol("NYSE:CP") is None
+    assert news.match("CPKC announces C$1.8 billion debt offering", ["Toronto:CP", "NYSE:CP"], names) == ["CP.TO"]
+    assert news.match("tfi international declares increased quarterly dividend", [], names) == ["TFII.TO"]
+    assert news.match("Telus to hold annual meeting", ["NASDAQ:XYZ"], names) == ["T.TO"]
+    assert news.match("Small miner signs deal", ["TSXV:ABC"], names) == []
+    assert news.match("Shoppers love Shopify", [], names) == ["SHOP.TO"]
+    assert news.match("Rbcx launches", [], names) == []          # whole words only
 
 
 # ---- timing: no peeking at news after the close --------------------------------
@@ -55,29 +63,28 @@ def test_trading_date_respects_the_close():
     assert [d.strftime("%a %d") for d in got] == ["Fri 09", "Mon 12", "Mon 12", "Tue 06"]
 
 
-def _state_all(tickers, start="2025-01", end="2026-12"):
-    months = [str(m) for m in pd.period_range(start, end, freq="M")]
-    return {"months": {t: {m: {"final": True} for m in months} for t in tickers}}
+def _state_all(first="2025-01-01", last="2026-12-31"):
+    return {"days": {}, "first_day": first, "last_day": last}
 
 
 def test_after_close_headline_does_not_leak_into_that_day():
     cal = pd.bdate_range("2026-03-02", "2026-03-20")
-    state = _state_all(["AAA.TO"])
+    state = _state_all()
     heads = pd.DataFrame([{"seendate": "20260306T220000Z", "ticker": "AAA.TO",   # Fri 17:00
-                           "title": "AAA shares surge", "domain": "x.com"}])
+                           "title": "AAA shares surge", "source": "x", "url": "u"}])
     f = news.build_features(heads, cal, ["AAA.TO"], state, WORDS)
     assert f.loc[(pd.Timestamp("2026-03-06"), "AAA.TO"), "hn_sent"] == 0.0
     assert f.loc[(pd.Timestamp("2026-03-09"), "AAA.TO"), "hn_sent"] == 1.0
     assert f.loc[(pd.Timestamp("2026-03-09"), "AAA.TO"), "hn_count"] == pytest.approx(np.log(2))
 
 
-def test_features_are_nan_until_history_is_covered():
+def test_features_are_nan_until_four_weeks_collected():
     cal = pd.bdate_range("2026-01-05", "2026-06-30")
-    state = {"months": {"AAA.TO": {m: {} for m in ["2026-01", "2026-02", "2026-03", "2026-04"]}}}
-    f = news.build_features(news.pd.DataFrame(columns=news.COLUMNS), cal, ["AAA.TO"], state, WORDS)
-    assert f.loc[pd.Timestamp("2026-03-31")].isna().all(axis=None)   # needs Dec..Mar
-    assert f.loc[pd.Timestamp("2026-04-15")].notna().all(axis=None)  # Jan..Apr fetched
-    assert f.loc[pd.Timestamp("2026-05-04")].isna().all(axis=None)   # May not fetched
+    state = _state_all(first="2026-02-02", last="2026-05-29")
+    f = news.build_features(pd.DataFrame(columns=news.COLUMNS), cal, ["AAA.TO"], state, WORDS)
+    assert f.loc[pd.Timestamp("2026-02-27")].isna().all(axis=None)   # < 4 weeks in
+    assert f.loc[pd.Timestamp("2026-03-02")].notna().all(axis=None)
+    assert f.loc[pd.Timestamp("2026-06-01")].isna().all(axis=None)   # after last collection
 
 
 # ---- polite client ---------------------------------------------------------------
@@ -105,56 +112,69 @@ def opener(script, seen):
     return _open
 
 
-def arts(n, day="20260105"):
-    return json.dumps({"articles": [{"title": f"Story {i} rises", "seendate": f"{day}T120000Z",
-                                     "domain": "x.com", "url": "u"} for i in range(n)]})
+NEWSWIRE_INDEX = """<?xml version="1.0"?><sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<sitemap><loc>https://www.newswire.ca/sitemap-news.xml?page=1</loc></sitemap></sitemapindex>"""
+NEWSWIRE_PAGE = """<?xml version="1.0"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">
+<url><loc>https://www.newswire.ca/news-releases/cpkc-1.html</loc><news:news>
+ <news:publication_date>2026-12-10T08:00:00-05:00</news:publication_date>
+ <news:title>CPKC announces record quarterly results</news:title>
+ <news:stock_tickers>Toronto:CP, NYSE:CP</news:stock_tickers></news:news></url>
+<url><loc>https://www.newswire.ca/news-releases/x-2.html</loc><news:news>
+ <news:publication_date>2026-12-10T17:30:00-05:00</news:publication_date>
+ <news:title>Unrelated company files report</news:title></news:news></url>
+</urlset>"""
+GLOBE = """<?xml version="1.0"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<url><loc>https://www.globenewswire.com/news-release/2026/12/10/3419620/0/en/tfi-international-declares-increased-quarterly-dividend.html</loc></url>
+<url><loc>https://www.globenewswire.com/news-release/2026/12/10/3419621/0/en/some-other-firm-news.html</loc></url>
+</urlset>"""
 
 
-def test_client_backs_off_then_stops_politely():
+def test_parse_wires_and_timing():
+    nw = news.parse_newswire(NEWSWIRE_PAGE)
+    assert nw[0]["seendate"] == "20261210T130000Z" and nw[0]["symbols"] == ["Toronto:CP", " NYSE:CP"]
+    g = news.parse_globe(GLOBE)
+    assert g[0]["title"] == "tfi international declares increased quarterly dividend"
+    cal = pd.bdate_range("2026-12-07", "2026-12-18")
+    days = news.trading_date(pd.Series([nw[0]["seendate"], nw[1]["seendate"], g[0]["seendate"]]), cal)
+    assert [d.strftime("%d") for d in days] == ["10", "11", "11"]   # after close / no time -> next day
+
+
+def test_client_stops_politely_and_never_retries():
     seen, slept = [], []
-    c = news.GdeltClient(delay_s=0, opener=opener(
-        ["Please limit requests to one every 5 seconds", arts(2)], seen), sleep=slept.append)
-    out = c.articles('"X"', pd.Timestamp("2026-01-01"), pd.Timestamp("2026-01-31"))
-    assert len(out) == 2 and 60 in slept
-    assert all("Stock-tracker-HN" in ua for _, ua in seen)          # honest user agent
-
-    c = news.GdeltClient(delay_s=0, opener=opener(
-        ["Please limit requests to one every 5 seconds"] * 2, []), sleep=lambda s: None)
+    c = news.PoliteClient(delay_s=0, opener=opener([429], seen), sleep=slept.append)
     with pytest.raises(news.Blocked):
-        c.articles('"X"', pd.Timestamp("2026-01-01"), pd.Timestamp("2026-01-31"))
-    c = news.GdeltClient(delay_s=0, opener=opener([403], []), sleep=lambda s: None)
+        c.get_sitemap("https://www.newswire.ca/sitemap-news.xml")
+    assert len([u for u, _ in seen if not u.endswith("robots.txt")]) == 1   # one try only
+    c = news.PoliteClient(delay_s=0, opener=opener(["<html>Are you a robot?</html>"], []))
     with pytest.raises(news.Blocked):
-        c.articles('"X"', pd.Timestamp("2026-01-01"), pd.Timestamp("2026-01-31"))
+        c.get_sitemap("https://www.newswire.ca/sitemap-news.xml")
+    assert all("Stock-tracker-HN" in ua for _, ua in seen)
 
 
 def test_client_waits_between_requests():
     slept = []
-    c = news.GdeltClient(delay_s=6, opener=opener([arts(1), arts(1)], []), sleep=slept.append)
+    c = news.PoliteClient(delay_s=3, opener=opener([GLOBE, GLOBE], []), sleep=slept.append)
     for _ in range(2):
-        c.articles('"X"', pd.Timestamp("2026-01-01"), pd.Timestamp("2026-01-31"))
-    assert sum(slept) > 5      # the second (and robots) call had to wait
+        c.get_sitemap(news.GLOBE_LATEST)
+    assert sum(slept) > 2
 
 
-def test_capped_month_is_split_into_weeks():
-    seen = []
-    script = [arts(250)] + [arts(3, day=f"202602{d:02d}") for d in (2, 9, 16, 23)]
-    c = news.GdeltClient(delay_s=0, opener=opener(script, seen), sleep=lambda s: None)
-    rows, capped = news.fetch_month(c, "AAA.TO", '"A"', pd.Period("2026-02"), pd.Timestamp("2026-12-01"))
-    assert not capped and c.requests == 5 + 1      # month, 4 weeks, robots
-    assert len(rows) == 3 * 4
-
-
-def test_collect_saves_progress_and_stops_when_blocked(news_dirs):
-    script = [arts(4, day="20261201"), arts(2, day="20261105"), 403]
-    c = news.GdeltClient(delay_s=0, opener=opener(script, []), sleep=lambda s: None)
-    st = news.collect(budget_s=60, client=c, now=pd.Timestamp("2026-12-10 22:00", tz="UTC"),
-                      queries={"AAA.TO": '"A"'})
-    assert st["status"].startswith("stopped politely")
-    assert set(st["months"]["AAA.TO"]) == {"2026-12", "2026-11"}   # newest first
-    assert not st["months"]["AAA.TO"]["2026-12"]["final"]
-    assert st["months"]["AAA.TO"]["2026-11"]["final"]
-    assert len(news.load_headlines()) == 6
-    assert (news_dirs / "news" / "2026-12.csv.gz").exists()
+def test_collect_one_site_blocked_other_still_read(news_dirs):
+    script = [403, GLOBE]       # newswire refuses, globenewswire answers
+    c = news.PoliteClient(delay_s=0, opener=opener(script, []), sleep=lambda s: None)
+    st = news.collect(client=c, now=pd.Timestamp("2026-12-10 23:00", tz="UTC"))
+    day = st["days"]["2026-12-10"]
+    assert day["sources"]["newswire"].startswith("stopped politely") and day["ok"]
+    assert st["first_day"] == "2026-12-10"
+    h = news.load_headlines()
+    assert list(h["ticker"]) == ["TFII.TO"]
+    # same releases read again tomorrow: nothing duplicated
+    c = news.PoliteClient(delay_s=0, opener=opener([NEWSWIRE_INDEX, NEWSWIRE_PAGE, GLOBE], []),
+                          sleep=lambda s: None)
+    st = news.collect(client=c, now=pd.Timestamp("2026-12-11 23:00", tz="UTC"))
+    assert st["status"] == "ok"
+    assert sorted(news.load_headlines()["ticker"]) == ["CP.TO", "TFII.TO"]
 
 
 # ---- the HN model ----------------------------------------------------------------
@@ -172,10 +192,9 @@ def test_hn_finds_a_planted_news_pattern_and_twin_does_not():
         if rng.random() < 0.6:     # news on 60% of days, before the close
             word = "surges" if r > 0.001 else "plunges"
             rows.append({"seendate": (d + pd.Timedelta(hours=19)).strftime("%Y%m%dT%H%M%SZ"),
-                         "ticker": t, "title": f"{t} {word}", "domain": "x.com"})
+                         "ticker": t, "title": f"{t} {word}", "source": "x", "url": "u"})
     heads = pd.DataFrame(rows)
-    state = _state_all(list(bars), start=str((cal[0] - pd.DateOffset(months=4)).to_period("M")),
-                       end=str(cal[-1].to_period("M")))
+    state = _state_all(first=str((cal[0] - pd.Timedelta(days=40)).date()), last=str(cal[-1].date()))
     news.set_table(news.build_features(heads, cal, list(bars), state, WORDS))
     try:
         hn = model.walk_forward(ds, min_train_days=300, step_days=100, model_name="hn")

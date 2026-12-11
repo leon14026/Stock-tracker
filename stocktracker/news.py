@@ -1,33 +1,43 @@
 """Harbinger Northwire (HN): news-aware stock picks, built entirely by us.
 
 THE IDEA
-  Read the news headlines about each TSX company every week, turn them into
-  numbers with our own word list, add those numbers to the 23 price features,
-  and let our own model (logistic regression by default) learn whether news
-  helps. HN is always compared with the very same model WITHOUT news, so the
-  site shows whether reading the news actually adds anything.
+  Read the news about each TSX company, turn the headlines into numbers with
+  our own word list, add those numbers to the 23 price features, and let our
+  own model (logistic regression by default) learn whether news helps. HN is
+  always compared with the very same model WITHOUT news, so the site shows
+  whether reading the news actually adds anything.
 
-WHERE THE NEWS COMES FROM (politely, never scraping news sites)
-  GDELT (gdeltproject.org) is a free public database of world news that
-  offers an API built for programs. We ask it for headlines that mention each
-  company (config/hn_queries.csv).
-  * At most one request every 6 seconds (GDELT asks for no more than one
-    every 5). One worker, never in parallel.
-  * Honest User-Agent naming this project; robots.txt checked first.
-  * If GDELT says "slow down" (or HTTP 429), wait a minute and try once more;
-    if it says it again, or refuses (403), STOP and resume next run.
-  * Time-boxed each run; history is backfilled a little every weekday.
-  * Only headlines, outlet domains and timestamps are kept, never articles.
+WHERE THE NEWS COMES FROM (for now: company press releases)
+  Canadian companies publish their announcements (earnings, dividends,
+  deals) through newswires. Both wires below publish a "news sitemap": a
+  list of recent releases made for search engines and crawlers, allowed by
+  their robots.txt. We read only those lists, never the release pages.
+    * Newswire.ca (Cision): headline, exact time, and stock tickers
+      ("Toronto:CP"). Covers about the last day or two.
+    * GlobeNewswire: links only; the date and headline are read from the
+      link itself (".../2026/12/10/.../tfi-international-declares-...").
+  These lists only cover the last couple of days, so we read them every
+  weekday and keep what we find. HN therefore has no history before the
+  day collection started, and needs several weeks before it can be tested.
+
+  PLANNED: historical news from GDELT's raw data files (gdeltproject.org).
+  GDELT's search API refuses GitHub's shared servers ("too many requests"
+  per IP address), so we don't use it. See README.
+
+HOW WE STAY POLITE
+  * robots.txt checked for each site; honest User-Agent naming this project.
+  * One request every 3 seconds, about 9 requests per weekday in total.
+  * If a site refuses (403/429/captcha/not a sitemap), we stop reading THAT
+    site for the day, never retry, and keep the rest of the pipeline going.
 
 STORAGE
-  news/YYYY-MM.csv.gz      headlines per month (only the current month changes)
-  reports/news_state.json  which (company, month) windows have been fetched
+  news/YYYY-MM.csv.gz      matched headlines per month
+  reports/news_state.json  which days were read, and how each site answered
 
 LEAK-FREE TIMING
-  A headline GDELT saw after 4:00 pm Toronto time counts for the NEXT trading
-  day, so a Friday-evening pick only uses news from before Friday's close.
-  (GDELT's timestamp is when it first saw the article, which is at or after
-  publication, so this errs on the safe side.)
+  A release published after 4:00 pm Toronto time counts for the NEXT trading
+  day. GlobeNewswire gives no time of day, so its releases are treated as
+  published after the close (the safe side).
 """
 
 from __future__ import annotations
@@ -35,14 +45,13 @@ from __future__ import annotations
 import gzip
 import io
 import json
-import math
 import re
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
 import urllib.robotparser
-from datetime import datetime, timezone
+import xml.etree.ElementTree as ET
 
 import numpy as np
 import pandas as pd
@@ -51,21 +60,23 @@ from .config import ROOT
 
 NEWS_DIR = ROOT / "news"
 STATE_FILE = ROOT / "reports" / "news_state.json"
-QUERIES_FILE = ROOT / "config" / "hn_queries.csv"
+NAMES_FILE = ROOT / "config" / "hn_names.csv"
 WORDS_FILE = ROOT / "config" / "hn_words.json"
 
-API = "https://api.gdeltproject.org/api/v2/doc/doc"
-ROBOTS = "https://api.gdeltproject.org/robots.txt"
-USER_AGENT = ("Stock-tracker-HN/0.1 (student research project; weekly headline counts, "
-              "1 request per 6 s; +https://github.com/leon14026/Stock-tracker)")
-DELAY_S = 6.0
-MAX_RECORDS = 250
-HISTORY_START = pd.Timestamp("2018-09-01")   # GDELT DOC search starts 2017; we need 2018-09+
-FINAL_AFTER_DAYS = 3                          # a month is final once refetched 3+ days after it ends
-COVER_MONTHS = 3                              # a day needs this many earlier months fetched
+USER_AGENT = ("Stock-tracker-HN/0.2 (student research project; reads news sitemaps once per "
+              "weekday; +https://github.com/leon14026/Stock-tracker)")
+DELAY_S = 3.0
+NEWSWIRE_INDEX = "https://www.newswire.ca/sitemap-news.xml"
+NEWSWIRE_MAX_PAGES = 5
+GLOBE_LATEST = "https://sitemaps.globenewswire.com/news/en/latest.xml"
+SOURCES = ("newswire", "globenewswire")
 TZ = "America/Toronto"
 CLOSE_HOUR = 16
-COLUMNS = ["seendate", "ticker", "title", "domain"]
+COVER_DAYS = 28            # a day is usable once we've collected for 4 weeks before it
+COLUMNS = ["seendate", "ticker", "title", "source", "url"]
+NS = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9",
+      "news": "http://www.google.com/schemas/sitemap-news/0.9"}
+GLOBE_PATH = re.compile(r"/news-release/(\d{4})/(\d{2})/(\d{2})/\d+/\d+/en/([^/?#]+?)(?:\.html)?$")
 
 NEWS_FEATURES = ["hn_count", "hn_attention", "hn_attention_rank", "hn_sent",
                  "hn_sent_chg", "hn_earn", "hn_mkt_sent"]
@@ -73,7 +84,7 @@ DEFAULT_BASE = "logreg"
 
 
 class Blocked(Exception):
-    """GDELT refused or asked us to slow down twice: stop for this run."""
+    """A site refused or answered with something that isn't a sitemap."""
 
 
 # --------------------------------------------------------------------------
@@ -116,112 +127,168 @@ def score_title(title: str, words: dict[str, set[str]]) -> tuple[float, bool]:
 
 
 # --------------------------------------------------------------------------
-# Queries
+# Which company is a release about?
 
-def load_queries(path=None) -> dict[str, str]:
-    q = pd.read_csv(path or QUERIES_FILE, dtype=str, keep_default_na=False)
-    out = {}
-    for t, names in zip(q["ticker"], q["names"]):
-        parts = [f'"{n.strip()}"' for n in names.split("|") if n.strip()]
-        terms = parts[0] if len(parts) == 1 else "(" + " OR ".join(parts) + ")"
-        out[t] = f"{terms} sourcelang:english"
+def _norm(text: str) -> str:
+    return " " + re.sub(r"[^a-z0-9]+", " ", str(text).lower()).strip() + " "
+
+
+def load_names(path=None) -> dict[str, list[str]]:
+    """{ticker: [company names as they appear in headlines]}."""
+    q = pd.read_csv(path or NAMES_FILE, dtype=str, keep_default_na=False)
+    return {t: [n.strip() for n in names.split("|") if n.strip()]
+            for t, names in zip(q["ticker"], q["names"])}
+
+
+def ticker_from_symbol(sym: str) -> str | None:
+    """'Toronto:CP' / 'TSX:TECK.B' -> 'CP.TO' / 'TECK-B.TO'; other exchanges -> None."""
+    exch, _, code = sym.strip().partition(":")
+    if exch.strip().lower() not in ("toronto", "tsx") or not code.strip():
+        return None
+    return code.strip().upper().replace(".", "-") + ".TO"
+
+
+def match(title: str, symbols: list[str], names: dict[str, list[str]]) -> list[str]:
+    """Our tickers a release is about: its TSX stock tags, plus any of our
+    company names that appear in the headline."""
+    found = {t for t in (ticker_from_symbol(s) for s in symbols) if t in names}
+    text = _norm(title)
+    for t, ns in names.items():
+        if any(_norm(n) in text for n in ns):
+            found.add(t)
+    return sorted(found)
+
+
+# --------------------------------------------------------------------------
+# Parsing the two wires' sitemaps
+
+def _utc_stamp(ts: pd.Timestamp) -> str:
+    return ts.tz_convert("UTC").strftime("%Y%m%dT%H%M%SZ")
+
+
+def parse_newswire_index(xml_text: str) -> list[str]:
+    root = ET.fromstring(xml_text)
+    return [s.findtext("sm:loc", default="", namespaces=NS) for s in root.findall("sm:sitemap", NS)]
+
+
+def parse_newswire(xml_text: str) -> list[dict]:
+    """News-sitemap entries -> [{seendate, title, symbols, url}]."""
+    root = ET.fromstring(xml_text)
+    out = []
+    for u in root.findall("sm:url", NS):
+        n = u.find("news:news", NS)
+        if n is None:
+            continue
+        title = " ".join((n.findtext("news:title", default="", namespaces=NS) or "").split())
+        date = n.findtext("news:publication_date", default="", namespaces=NS)
+        try:
+            ts = pd.Timestamp(date)
+            ts = ts.tz_localize(TZ) if ts.tzinfo is None else ts
+        except (ValueError, TypeError):
+            continue
+        syms = (n.findtext("news:stock_tickers", default="", namespaces=NS) or "").split(",")
+        if title:
+            out.append({"seendate": _utc_stamp(ts), "title": title,
+                        "symbols": [s for s in syms if s.strip()],
+                        "url": u.findtext("sm:loc", default="", namespaces=NS)})
+    return out
+
+
+def parse_globe(xml_text: str) -> list[dict]:
+    """Link-only sitemap -> [{seendate, title, symbols, url}]. The headline
+    comes from the link's words; with no time given, it's stamped 23:59
+    Toronto time so it always counts for the next trading day."""
+    root = ET.fromstring(xml_text)
+    out = []
+    for u in root.findall("sm:url", NS):
+        url = u.findtext("sm:loc", default="", namespaces=NS)
+        m = GLOBE_PATH.search(urllib.parse.urlparse(url).path)
+        if not m:
+            continue
+        y, mo, d, slug = m.groups()
+        ts = pd.Timestamp(f"{y}-{mo}-{d} 23:59", tz=TZ)
+        out.append({"seendate": _utc_stamp(ts), "title": slug.replace("-", " "),
+                    "symbols": [], "url": url})
     return out
 
 
 # --------------------------------------------------------------------------
-# Polite GDELT client
+# Polite fetching
 
-class GdeltClient:
+class PoliteClient:
     def __init__(self, delay_s: float = DELAY_S, opener=None, sleep=time.sleep):
         self.delay_s, self._last, self.sleep = delay_s, 0.0, sleep
         self.opener = opener or urllib.request.urlopen
-        self.robots = urllib.robotparser.RobotFileParser(ROBOTS)
-        self._robots_ok: bool | None = None
+        self._robots: dict[str, urllib.robotparser.RobotFileParser] = {}
         self.requests = 0
 
-    def _wait(self):
+    def _open(self, url: str) -> str:
         gap = time.time() - self._last
         if gap < self.delay_s:
             self.sleep(self.delay_s - gap)
         self._last = time.time()
-
-    def _open(self, url: str, accept: str) -> str:
-        self._wait()
         self.requests += 1
-        req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": accept})
-        with self.opener(req, timeout=60) as r:
+        req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT,
+                                                   "Accept": "application/xml,text/xml,text/plain"})
+        with self.opener(req, timeout=30) as r:
             return r.read().decode("utf-8", "replace")
 
     def allowed(self, url: str) -> bool:
-        if self._robots_ok is None:
+        p = urllib.parse.urlparse(url)
+        host = f"{p.scheme}://{p.netloc}"
+        if host not in self._robots:
+            rp = urllib.robotparser.RobotFileParser(f"{host}/robots.txt")
             try:
-                self.robots.parse(self._open(ROBOTS, "text/plain").splitlines())
-                self._robots_ok = True
+                rp.parse(self._open(f"{host}/robots.txt").splitlines())
             except urllib.error.HTTPError as e:
-                if e.code in (404, 410):        # no robots.txt = no restrictions
-                    self.robots.parse([])
-                    self._robots_ok = True
+                if e.code in (404, 410):
+                    rp.parse([])            # no robots.txt = no restrictions
                 else:
                     raise Blocked(f"robots.txt returned HTTP {e.code}")
-        return self.robots.can_fetch(USER_AGENT, url)
+            self._robots[host] = rp
+        return self._robots[host].can_fetch(USER_AGENT, url)
 
-    def articles(self, query: str, start: pd.Timestamp, end: pd.Timestamp) -> list[dict]:
-        params = {"query": query, "mode": "artlist", "format": "json", "sort": "datedesc",
-                  "maxrecords": str(MAX_RECORDS),
-                  "startdatetime": start.strftime("%Y%m%d%H%M%S"),
-                  "enddatetime": end.strftime("%Y%m%d%H%M%S")}
-        url = f"{API}?{urllib.parse.urlencode(params)}"
+    def get_sitemap(self, url: str) -> str:
         if not self.allowed(url):
-            raise Blocked("robots.txt disallows the GDELT API")
-        for attempt in (1, 2):
-            try:
-                text = self._open(url, "application/json")
-            except urllib.error.HTTPError as e:
-                if e.code == 429 and attempt == 1:
-                    self.sleep(60)
-                    continue
-                if e.code in (403, 429):
-                    raise Blocked(f"GDELT returned HTTP {e.code}")
-                if e.code >= 500 and attempt == 1:
-                    self.sleep(20)
-                    continue
-                raise
-            except (urllib.error.URLError, TimeoutError):
-                if attempt == 1:
-                    self.sleep(20)
-                    continue
-                raise
-            body = text.strip()
-            if not body or body == "{}":
-                return []
-            if body.startswith("{"):
-                return json.loads(body, strict=False).get("articles", []) or []
-            if "limit requests" in body.lower():
-                if attempt == 1:
-                    self.sleep(60)
-                    continue
-                raise Blocked("GDELT asked us to slow down twice")
-            raise ValueError(f"GDELT said: {body[:160]}")
-        return []
+            raise Blocked(f"robots.txt disallows {url}")
+        try:
+            text = self._open(url)
+        except urllib.error.HTTPError as e:
+            raise Blocked(f"HTTP {e.code}")
+        if "<urlset" not in text and "<sitemapindex" not in text:
+            raise Blocked("answer was not a sitemap (maybe a bot check)")
+        return text
+
+
+def fetch_source(client: PoliteClient, source: str) -> list[dict]:
+    if source == "newswire":
+        pages = parse_newswire_index(client.get_sitemap(NEWSWIRE_INDEX))[:NEWSWIRE_MAX_PAGES]
+        items = []
+        for p in pages or [NEWSWIRE_INDEX]:
+            items += parse_newswire(client.get_sitemap(p))
+        return items
+    if source == "globenewswire":
+        return parse_globe(client.get_sitemap(GLOBE_LATEST))
+    raise ValueError(source)
 
 
 # --------------------------------------------------------------------------
 # Storage
 
-def _month_path(month: pd.Period):
+def _month_path(month: str):
     return NEWS_DIR / f"{month}.csv.gz"
 
 
-def _read_month(month: pd.Period) -> pd.DataFrame:
+def _read_month(month: str) -> pd.DataFrame:
     p = _month_path(month)
     if p.exists():
         return pd.read_csv(p, dtype=str, keep_default_na=False)
     return pd.DataFrame(columns=COLUMNS)
 
 
-def _write_month(month: pd.Period, df: pd.DataFrame):
+def _write_month(month: str, df: pd.DataFrame):
     NEWS_DIR.mkdir(exist_ok=True)
-    df = df.sort_values(["ticker", "seendate", "title"])[COLUMNS]
+    df = df.sort_values(["seendate", "ticker", "title"])[COLUMNS]
     buf = io.StringIO()
     df.to_csv(buf, index=False)
     # mtime=0 so an unchanged month gives a byte-identical file (no git noise)
@@ -231,8 +298,10 @@ def _write_month(month: pd.Period, df: pd.DataFrame):
 
 def load_state() -> dict:
     if STATE_FILE.exists():
-        return json.loads(STATE_FILE.read_text())
-    return {"months": {}, "status": "never run"}
+        s = json.loads(STATE_FILE.read_text())
+        if "days" in s:
+            return s
+    return {"days": {}, "status": "never run"}
 
 
 def save_state(state: dict):
@@ -248,120 +317,65 @@ def load_headlines() -> pd.DataFrame:
                      ignore_index=True)
 
 
+def store(rows: list[dict]) -> int:
+    """Add matched releases to the month files; returns how many were new."""
+    if not rows:
+        return 0
+    new = pd.DataFrame(rows, columns=COLUMNS)
+    added = 0
+    for month, part in new.groupby(new["seendate"].str[:6]):
+        month = f"{month[:4]}-{month[4:]}"
+        old = _read_month(month)
+        both = pd.concat([old, part], ignore_index=True).drop_duplicates(["ticker", "url", "title"])
+        added += len(both) - len(old)
+        if len(both) != len(old):
+            _write_month(month, both)
+    return added
+
+
 # --------------------------------------------------------------------------
-# Collecting
+# Collecting (once per weekday)
 
-def _rows(arts: list[dict], ticker: str) -> list[dict]:
-    out = []
-    for a in arts:
-        title = " ".join(str(a.get("title", "")).split())
-        seen = str(a.get("seendate", ""))
-        if title and re.fullmatch(r"\d{8}T\d{6}Z", seen):
-            out.append({"seendate": seen, "ticker": ticker, "title": title,
-                        "domain": str(a.get("domain", ""))})
-    return out
-
-
-def fetch_month(client: GdeltClient, ticker: str, query: str, month: pd.Period,
-                now: pd.Timestamp) -> tuple[list[dict], bool]:
-    """All headlines for one company-month. If the month hits GDELT's 250
-    cap, re-ask week by week; a week still at the cap is kept as is (marked
-    'capped': attention was huge that week either way)."""
-    start = month.start_time
-    end = min(month.end_time.floor("s"), now)
-    arts = client.articles(query, start, end)
-    capped = False
-    if len(arts) >= MAX_RECORDS:
-        arts, s = [], start
-        while s < end:
-            e = min(s + pd.Timedelta(days=7) - pd.Timedelta(seconds=1), end)
-            week = client.articles(query, s, e)
-            capped |= len(week) >= MAX_RECORDS
-            arts += week
-            s = e + pd.Timedelta(seconds=1)
-    rows = _rows(arts, ticker)
-    seen, unique = set(), []
-    for r in rows:                         # same story syndicated: keep once per day
-        key = (r["title"].lower(), r["seendate"][:8])
-        if key not in seen:
-            seen.add(key)
-            unique.append(r)
-    return unique, capped
-
-
-def _todo(state: dict, tickers: list[str], now: pd.Timestamp, refresh_recent: bool):
-    """Windows to fetch: recent unfinished months first (when refreshing or
-    never fetched), then history, newest month first."""
-    this = now.to_period("M")
-    months = pd.period_range(HISTORY_START.to_period("M"), this, freq="M")
-    recent, backfill = [], []
-    for m in reversed(months):
-        for t in tickers:
-            info = state["months"].get(t, {}).get(str(m))
-            if info is None:
-                (recent if m >= this - 1 else backfill).append((t, m))
-            elif not info.get("final") and refresh_recent:
-                recent.append((t, m))
-    return recent + backfill
-
-
-def collect(budget_s: float = 20 * 60, refresh_recent: bool | None = None,
-            client: GdeltClient | None = None, now: pd.Timestamp | None = None,
-            queries: dict[str, str] | None = None) -> dict:
-    """Fetch what's missing, politely, until the time budget runs out.
-    Recent months are re-read on Fridays (or when asked), history every run."""
+def collect(client: PoliteClient | None = None, now: pd.Timestamp | None = None,
+            names: dict[str, list[str]] | None = None, sources=SOURCES) -> dict:
+    client = client or PoliteClient()
+    names = names or load_names()
     now = now if now is not None else pd.Timestamp.now(tz="UTC")
-    if now.tzinfo is None:
-        now = now.tz_localize("UTC")
-    if refresh_recent is None:
-        refresh_recent = now.tz_convert(TZ).dayofweek == 4   # Friday in Toronto
-    now = now.tz_convert("UTC").tz_localize(None)            # GDELT works in UTC
-    queries = queries or load_queries()
-    client = client or GdeltClient()
+    now = now.tz_localize("UTC") if now.tzinfo is None else now
+    day = str(now.tz_convert(TZ).date())
     state = load_state()
-    todo = _todo(state, list(queries), now, refresh_recent)
-    t0, done, errors, status = time.time(), 0, 0, "ok"
-    cache: dict[pd.Period, pd.DataFrame] = {}
-    for ticker, month in todo:
-        if time.time() - t0 > budget_s:
-            status = "time budget used; continues next run"
-            break
+    results, rows = {}, []
+    for src in sources:
         try:
-            rows, capped = fetch_month(client, ticker, queries[ticker], month, now)
+            items = fetch_source(client, src)
+            results[src] = f"ok: {len(items)} releases"
         except Blocked as e:
-            status = f"stopped politely: {e}"
-            break
-        except Exception as e:  # bad query, network hiccup: skip this window for now
-            errors += 1
-            print(f"  {ticker} {month}: skipped ({type(e).__name__}: {str(e)[:120]})")
-            if errors >= 10:
-                status = "too many errors; stopping until next run"
-                break
+            results[src] = f"stopped politely: {e}"
+            print(f"  {src}: {results[src]} (not retrying today)")
             continue
-        df = cache.get(month)
-        if df is None:
-            df = _read_month(month)
-        df = pd.concat([df[df["ticker"] != ticker], pd.DataFrame(rows, columns=COLUMNS)],
-                       ignore_index=True)
-        cache[month] = df
-        _write_month(month, df)
-        final = now >= month.end_time + pd.Timedelta(days=FINAL_AFTER_DAYS)
-        state["months"].setdefault(ticker, {})[str(month)] = {
-            "n": len(rows), "capped": bool(capped), "final": bool(final),
-            "fetched": now.strftime("%Y-%m-%dT%H:%M")}
-        done += 1
-        if done == 1:
-            print(f"  first window: {ticker} {month} -> {len(rows)} headlines")
-        if done % 25 == 0:
-            save_state(state)
-    total = len(queries) * len(pd.period_range(HISTORY_START.to_period("M"),
-                                               now.to_period("M"), freq="M"))
-    have = sum(len(v) for v in state["months"].values())
-    state.update(status=status, last_run=now.strftime("%Y-%m-%dT%H:%M"),
-                 windows_fetched=have, windows_total=total, requests_last_run=client.requests)
+        except Exception as e:  # network hiccup or a format change
+            results[src] = f"error: {type(e).__name__}: {str(e)[:100]}"
+            print(f"  {src}: {results[src]}")
+            continue
+        hits = 0
+        for it in items:
+            for t in match(it["title"], it["symbols"], names):
+                rows.append({"seendate": it["seendate"], "ticker": t, "title": it["title"],
+                             "source": src, "url": it["url"]})
+                hits += 1
+        print(f"  {src}: {len(items)} releases read, {hits} about our companies")
+    added = store(rows)
+    ok = any(r.startswith("ok") for r in results.values())
+    state["days"][day] = {"sources": results, "new": added, "ok": ok}
+    ok_days = sorted(d for d, v in state["days"].items() if v.get("ok"))
+    state.update(first_day=ok_days[0] if ok_days else None, last_day=ok_days[-1] if ok_days else None,
+                 status=("ok" if all(r.startswith("ok") for r in results.values())
+                         else "; ".join(f"{k} {v}" for k, v in results.items())),
+                 last_run=now.tz_convert("UTC").strftime("%Y-%m-%dT%H:%M"),
+                 requests_last_run=client.requests)
     save_state(state)
-    print(f"News: {done} company-months fetched this run with {client.requests} requests "
-          f"({errors} skipped). History {have}/{total} ({have / max(total, 1):.0%}). {status}")
+    print(f"News: {added} new releases about our companies stored "
+          f"({client.requests} requests). Status: {state['status']}")
     return state
 
 
@@ -383,17 +397,16 @@ def trading_date(seendate: pd.Series, calendar: pd.DatetimeIndex) -> pd.Series:
 
 
 def coverage_mask(state: dict, calendar: pd.DatetimeIndex, tickers: list[str]) -> pd.DataFrame:
-    """True where that company's news for the day and the COVER_MONTHS before
-    it has been fetched, so rolling news numbers are complete."""
-    months = calendar.to_period("M")
-    mask = {}
-    for t in tickers:
-        got = set(state["months"].get(t, {}))
-        ok_month = {}
-        for m in months.unique():
-            ok_month[m] = all(str(m - k) in got for k in range(COVER_MONTHS + 1))
-        mask[t] = [ok_month[m] for m in months]
-    return pd.DataFrame(mask, index=calendar)
+    """True on days whose news we have fully: from COVER_DAYS after we started
+    collecting (so the rolling 4-week numbers are complete) up to the last
+    day we collected."""
+    first, last = state.get("first_day"), state.get("last_day")
+    if not first:
+        ok = np.zeros(len(calendar), dtype=bool)
+    else:
+        ok = (calendar >= pd.Timestamp(first) + pd.Timedelta(days=COVER_DAYS)) & \
+             (calendar <= pd.Timestamp(last))
+    return pd.DataFrame({t: ok for t in tickers}, index=calendar)
 
 
 def build_features(heads: pd.DataFrame, calendar: pd.DatetimeIndex, tickers: list[str],
@@ -419,11 +432,11 @@ def build_features(heads: pd.DataFrame, calendar: pd.DatetimeIndex, tickers: lis
     def roll(df, n):
         return df.rolling(n, min_periods=1).sum()
 
-    n5, n20, n60 = roll(N, 5), roll(N, 20), roll(N, 60)
+    n5, n20 = roll(N, 5), roll(N, 20)   # 20 trading days ~ the 4 weeks we require
     s5, s20 = roll(S, 5), roll(S, 20)
     sent5 = (s5 / n5.where(n5 > 0)).fillna(0.0)
     sent20 = (s20 / n20.where(n20 > 0)).fillna(0.0)
-    attention = np.log((n5 + 1) / (n60 * 5 / 60 + 1))
+    attention = np.log((n5 + 1) / (n20 * 5 / 20 + 1))
     mask = coverage_mask(state, calendar, tickers)
     mkt = (s5.where(mask).sum(axis=1) / n5.where(mask).sum(axis=1).replace(0, np.nan)).fillna(0.0)
     feats = {
@@ -459,7 +472,7 @@ def feature_table() -> pd.DataFrame:
                                   index=pd.MultiIndex.from_arrays([[], []], names=["Date", "ticker"]))
             return _TABLE
         _, market = data.load_cached([])
-        tickers = list(load_queries())
+        tickers = list(load_names())
         _TABLE = build_features(load_headlines(), market.index, tickers, load_state())
     return _TABLE
 
@@ -507,4 +520,8 @@ class NewsModel:
 
 def status() -> dict:
     s = load_state()
-    return {k: s.get(k) for k in ("status", "last_run", "windows_fetched", "windows_total")}
+    days = s.get("days", {})
+    return {"status": s.get("status"), "last_run": s.get("last_run"),
+            "first_day": s.get("first_day"),
+            "days_collected": sum(1 for v in days.values() if v.get("ok")),
+            "cover_days": COVER_DAYS}

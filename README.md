@@ -27,7 +27,7 @@ uses, in order.
 | Rule | `reversal` | buy yesterday's losers |
 | Rule | `random` | random picks: anything that can't beat this has no skill |
 | Pretrained | `kronos` | [Kronos-small](https://github.com/shiyu-coder/Kronos), open-source finance foundation model (MIT), used zero-shot |
-| Ours + news | `hn` | **Harbinger Northwire**: our logistic regression on the price features plus weekly news features (headline volume, mood, change in mood, earnings mentions) from GDELT headlines scored with our own word list (`config/hn_words.json`). Always compared with the same model without news. Weekly styles only. |
+| Ours + news | `hn` | **Harbinger Northwire**: our logistic regression on the price features plus news features (release volume, mood, change in mood, earnings mentions) from Canadian press releases scored with our own word list (`config/hn_words.json`). Always compared with the same model without news. Weekly styles only. |
 | Pretrained | `chronos` | [Chronos-Bolt-small](https://github.com/amazon-science/chronos-forecasting), Amazon's open-source forecaster (Apache 2.0), used zero-shot |
 
 Pretrained models may have seen the backtest years during their own training,
@@ -74,7 +74,7 @@ python -m stocktracker watchlist --style weekly-swing --model gbm
 python -m stocktracker paper-run     # fill finished paper trades, log new picks
 python -m stocktracker paper-report
 python -m stocktracker market-call   # collect + score BNN Market Call picks
-python -m stocktracker news          # Harbinger Northwire: collect + score headlines (polite, time-boxed)
+python -m stocktracker news          # Harbinger Northwire: read press-release sitemaps (polite) + show stored headlines
 python -m stocktracker forecast      # Kronos + Chronos (needs requirements-models.txt + torch)
 python -m stocktracker build-site    # writes site/index.html
 python -m stocktracker final-test    # the locked holdout. Once. Seriously.
@@ -94,12 +94,27 @@ python -m pytest -q
 | `stocktracker/paper.py` | Live paper-trading logs |
 | `stocktracker/foundation.py` | Kronos / Chronos forecasts, cached in `reports/forecasts/` |
 | `stocktracker/trackers.py` | Real AI-run ETFs + the graveyard |
-| `stocktracker/news.py` | Harbinger Northwire: polite GDELT collector, our word-list scoring, news features, HN model |
-| `config/hn_queries.csv`, `config/hn_words.json` | Company search names and our sentiment word list (edit freely) |
+| `stocktracker/news.py` | Harbinger Northwire: polite press-release collector, our word-list scoring, news features, HN model |
+| `config/hn_names.csv`, `config/hn_words.json` | Company names to match in headlines, and our sentiment word list (edit freely) |
 | `news/` | Collected headlines, one file per month |
 | `stocktracker/marketcall.py` | Polite BNN Market Call collector + scoring |
 | `stocktracker/site.py` | Static scoreboard site |
 | `.github/workflows/update.yml` | Daily automation + GitHub Pages deploy |
+
+## Harbinger Northwire: news sources and plan
+
+**Now:** Canadian press releases, read once per weekday from the news
+sitemaps that Newswire.ca and GlobeNewswire publish for crawlers (allowed by
+their robots.txt; about 9 requests a day, one every 3 seconds; a site that
+refuses is left alone until the next day). These lists only cover the last
+day or two, so HN's news history starts on the day collection started. It
+needs 4 weeks before its first test and months before the result means much.
+
+**Planned:** historical news from GDELT's raw data files. GDELT's search API
+was tried first, but it limits requests per IP address and refused GitHub's
+shared servers on the first request ("429 Too Many Requests"), so it isn't
+used. Before building the raw-file version: check file sizes and whether
+the files carry headlines.
 
 ## Automation
 

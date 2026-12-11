@@ -212,10 +212,18 @@ earnings result. "News added nothing" is a perfectly good result.
 day. Using even one headline from after the close would be peeking at the
 future, and the backtest would look brilliant for no real reason.
 
-**Polite collecting.** GDELT is a public news database built for programs.
-We ask it one question every 6 seconds (it asks for no more than one per 5),
-name ourselves honestly, and stop for the day if it says slow down. History
-fills in a little every weekday, so HN's backtest grows over a few weeks.
+**Where the news comes from.** For now: company press releases (earnings,
+dividends, deals), read every weekday from the lists the newswires publish
+for search engines. Only about 9 requests a day, honest name, and if a site
+says no we leave it alone. These lists only reach back a day or two, so HN
+builds its own history from the day it started; give it months.
+
+**A lesson from trying.** The first plan used GDELT's news search, which
+refused GitHub's servers immediately: it limits requests per internet
+address, and GitHub's addresses are shared with thousands of other
+projects. Retrying wouldn't fix that, and dodging the limit by hopping
+addresses is exactly what "don't get bot-flagged" rules out. Find out WHY
+something fails before trying again.
 
 ## 12. Rules for you (international student in Canada)
 

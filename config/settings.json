@@ -45,6 +45,5 @@
   "hn": {
     "base_model": "logreg",
     "_why": "logistic regression had the best weekly-swing backtest; HN is always compared with it run without news"
-  },
-  "news_budget_minutes": 25
+  }
 }

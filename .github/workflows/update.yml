@@ -1,5 +1,5 @@
 # Runs after every TSX close (Mon-Fri): downloads prices, collects BNN Market
-# Call picks, collects news headlines for Harbinger Northwire, runs the pretrained open-source models, scores and logs paper
+# Call picks, reads press-release sitemaps for Harbinger Northwire, runs the pretrained open-source models, scores and logs paper
 # trades for every model, rebuilds the backtest leaderboard on Fridays,
 # commits the logs, and publishes the site to GitHub Pages.
 #
@@ -32,7 +32,7 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
 
@@ -51,9 +51,9 @@ jobs:
         continue-on-error: true
         run: python -m stocktracker market-call
 
-      - name: Harbinger Northwire news (GDELT, 1 request / 6 s, time-boxed, stops if asked)
+      - name: Harbinger Northwire news (press-release sitemaps, ~9 polite requests, stops if refused)
         continue-on-error: true
-        timeout-minutes: 30
+        timeout-minutes: 5
         run: python -m stocktracker news
 
       - name: Cache downloaded model weights
