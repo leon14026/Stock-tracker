@@ -116,25 +116,9 @@ def slug_title(url: str) -> str:
 
 
 def headline_tickers(title: str, names: dict[str, list[str]]) -> list[str]:
-    """Tickers whose name is in the headline.
-
-    A short alias (RBC, BMO) counts only when it is the subject. Followed by
-    "capital" it is the broker writing about someone else, so it does not count.
-    A longer name ("Bank of Montreal") still counts.
-    """
-    text = news._norm(title)
-    found = []
-    for ticker, aliases in names.items():
-        hits = [a for a in aliases if news._norm(a) in text]
-        if not hits:
-            continue
-        if any(len(a.strip()) > 4 for a in hits):
-            found.append(ticker)
-            continue
-        if all(f"{news._norm(a).strip()} capital" in text for a in hits):
-            continue
-        found.append(ticker)
-    return found
+    """Tickers a headline is about (same rules as the press-release matcher:
+    brokers writing notes and funds holding shares do not count)."""
+    return news.match(title, [], names)
 
 
 def rows_from_gkg(blob: bytes, day: str, names: dict[str, list[str]]) -> list[dict]:

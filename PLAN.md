@@ -22,15 +22,20 @@ conditions, not dates.
 1. Check the first GitHub run: did Newswire.ca and GlobeNewswire accept
    GitHub's servers? If a site refuses, research why before changing anything.
    No retries.
-2. Check that releases are matched to the right companies (spot-check
-   `news/` against `config/hn_names.csv`; add missing names).
-3. Before HN starts using news (4 weeks in), from Cursor's review
-   (`CODE_REVIEW.md` on branch `cursor/code-review-recommendations-95d0`):
-   - F6: tighten company matching (short names like RBC/BMO can match
-     underwriter mentions; add plain "CGI" and "Brookfield").
-   - F5: train the no-news twin on the same rows HN trains on.
-   - F4: keep the news status readable if a run is cut short.
-   (F1-F3, live picks for Kronos/Chronos/HN, are fixed.)
+2. Spot-check matches again after a few weeks of live GDELT days
+   (`python -m stocktracker news --no-collect`).
+3. Done from Cursor's review (`CODE_REVIEW.md`, PR #1): F1-F3 (live picks),
+   F4 (news status is saved even if a run fails part-way), F5 (the no-news
+   twin trains on exactly the rows HN trains on), F6 (a company counts only
+   when the headline is about it: broker notes like "BMO Capital cuts price
+   target on X", analyst actions, and funds reported as holding shares no
+   longer count; TSX-tagged press releases use their tags only). The
+   remaining items in that file are low priority.
+   **Adding a company name is not possible without re-downloading the
+   history** (stored rows only exist for names we searched for). Removing or
+   tightening names is fine: `gdelt.refit_stored()` re-filters stored rows.
+   Plain "CGI" is kept (it was already in); plain "Brookfield" is not added
+   (it would also match every Brookfield fund) and "TFI" was removed (Tollywood).
 4. After 4 weeks of collected releases: first HN vs no-news comparison.
 5. After a few months: judge whether news helps. Until then any difference is
    likely luck.

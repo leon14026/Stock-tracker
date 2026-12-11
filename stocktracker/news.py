@@ -149,14 +149,75 @@ def ticker_from_symbol(sym: str) -> str | None:
     return code.strip().upper().replace(".", "-") + ".TO"
 
 
+# Words that show a company name in a headline is NOT the subject of the story.
+BROKER_NEXT = {"capital", "securities", "cowen", "nesbitt", "dominion"}   # "BMO Capital cuts ..."
+OTHER_COMPANY_NEXT = {"bearings"}                                           # "RBC Bearings" is not RBC
+ANALYST_PREV = {"downgraded", "upgraded", "initiated", "reiterated", "rated"}  # "stock downgraded Scotiabank"
+ANALYST_VERBS = {"upgrades", "downgrades", "initiates", "reiterates", "forecasts", "forecast",
+                 "predicts", "maintains", "rates", "covers"}               # a broker, always
+ANALYST_VERBS_IF_NOTE = {"raises", "lowers", "cuts", "boosts", "lifts", "trims", "sets",
+                         "estimates", "issues", "assumes", "resumes"}      # a broker, only in a rating note
+ANALYST_NOTE = re.compile(r" (?:price target|pt|target|targets|estimates?|ratings?|coverage|"
+                          r"recommendation|upgrade|downgrade|consensus|appreciation|outlook) ")
+# Auto-written stock notes carry an exchange tag: "(NYSE:SLF)" becomes "nyseslf".
+EXCHANGE_TAG = re.compile(r" (?:nysearca|nysemkt|nyseamerican|nyse|nasdaq|tsxv|tsx|tse|otc)[a-z]{1,6}(?: [a-z])? ")
+_HOLD_VERB = (r"(?:reduces|trims|cuts|lowers|decreases|raises|boosts|lifts|increases|grows|adds|buys|"
+              r"bought|sells|sold|acquires|acquired|purchases|purchased|takes|opens|has|holds|dumps|"
+              r"upped|lifted|trimmed|raised|reduced|boosted|cut|lowered|increased|decreased|grown)")
+HOLDER_ACTIVE = re.compile(rf" {_HOLD_VERB} (?:[a-z0-9]+ ){{0,3}}?(?:stake|position|positions|holdings|shares|stock) ")
+HOLDER_PASSIVE = re.compile(rf" (?:shares|stock|position|stake)(?: [a-z]+)? {_HOLD_VERB} by ")
+
+
+def _spans(text: str, alias: str) -> list[tuple[int, int]]:
+    a = _norm(alias).strip()
+    return [(m.start(), m.end()) for m in re.finditer(rf"(?<= ){re.escape(a)}(?= )", text)] if a else []
+
+
+def _is_subject(text: str, start: int, end: int, note: bool, holder_end: int, holder_from: int) -> bool:
+    """Is the company named at text[start:end] what the headline is about?"""
+    after = text[end:].split()[:1]
+    nxt = after[0] if after else ""
+    if nxt in BROKER_NEXT or nxt in OTHER_COMPANY_NEXT:
+        return False                                   # "BMO Capital cuts pt on Biontech"
+    prev = text[:start].split()[-1:]
+    if prev and prev[0] in ANALYST_PREV:
+        return False                                   # "Geron downgraded (by) Scotiabank"
+    if nxt in ANALYST_VERBS or (note and nxt in ANALYST_VERBS_IF_NOTE):
+        return False                                   # a broker writing about someone else
+    if note and text[:start].endswith(" by "):
+        return False                                   # "price target raised by RBC"
+    if start < holder_end or start >= holder_from > 0:
+        return False                                   # the fund that holds the shares, not the stock
+    return True
+
+
 def match(title: str, symbols: list[str], names: dict[str, list[str]]) -> list[str]:
-    """Our tickers a release is about: its TSX stock tags, plus any of our
-    company names that appear in the headline."""
-    found = {t for t in (ticker_from_symbol(s) for s in symbols) if t in names}
+    """Our tickers a headline is about.
+
+    A release tagged with TSX stock tags is about those companies, nothing
+    else (banks are named as underwriters in other companies' releases).
+    Otherwise: any of our company names in the headline, unless the name is a
+    broker writing a note, or a fund whose share holdings an auto-written
+    stock note reports."""
+    tags = {t for t in (ticker_from_symbol(s) for s in symbols) if t}
+    if tags:
+        return sorted(t for t in tags if t in names)
     text = _norm(title)
+    note = ANALYST_NOTE.search(text) is not None
+    holder_end, holder_from = 0, 0
+    if EXCHANGE_TAG.search(text):
+        m = HOLDER_ACTIVE.search(text)
+        if m:
+            holder_end = m.start()            # names before the verb hold the shares
+        m = HOLDER_PASSIVE.search(text)
+        if m:
+            holder_from = m.end()             # names after "by" hold the shares
+    found = set()
     for t, ns in names.items():
-        if any(_norm(n) in text for n in ns):
-            found.add(t)
+        for n in ns:
+            if any(_is_subject(text, a, b, note, holder_end, holder_from) for a, b in _spans(text, n)):
+                found.add(t)
+                break
     return sorted(found)
 
 
@@ -345,36 +406,41 @@ def collect(client: PoliteClient | None = None, now: pd.Timestamp | None = None,
     now = now.tz_localize("UTC") if now.tzinfo is None else now
     day = str(now.tz_convert(TZ).date())
     state = load_state()
-    results, rows = {}, []
-    for src in sources:
-        try:
-            items = fetch_source(client, src)
-            results[src] = f"ok: {len(items)} releases"
-        except Blocked as e:
-            results[src] = f"stopped politely: {e}"
-            print(f"  {src}: {results[src]} (not retrying today)")
-            continue
-        except Exception as e:  # network hiccup or a format change
-            results[src] = f"error: {type(e).__name__}: {str(e)[:100]}"
-            print(f"  {src}: {results[src]}")
-            continue
-        hits = 0
-        for it in items:
-            for t in match(it["title"], it["symbols"], names):
-                rows.append({"seendate": it["seendate"], "ticker": t, "title": it["title"],
-                             "source": src, "url": it["url"]})
-                hits += 1
-        print(f"  {src}: {len(items)} releases read, {hits} about our companies")
-    added = store(rows)
-    ok = any(r.startswith("ok") for r in results.values())
-    state["days"][day] = {"sources": results, "new": added, "ok": ok}
-    ok_days = sorted(d for d, v in state["days"].items() if v.get("ok"))
-    state.update(first_day=ok_days[0] if ok_days else None, last_day=ok_days[-1] if ok_days else None,
-                 status=("ok" if all(r.startswith("ok") for r in results.values())
-                         else "; ".join(f"{k} {v}" for k, v in results.items())),
-                 last_run=now.tz_convert("UTC").strftime("%Y-%m-%dT%H:%M"),
-                 requests_last_run=client.requests)
-    save_state(state)
+    results, rows, added = {}, [], 0
+    try:
+        for src in sources:
+            try:
+                items = fetch_source(client, src)
+                results[src] = f"ok: {len(items)} releases"
+            except Blocked as e:
+                results[src] = f"stopped politely: {e}"
+                print(f"  {src}: {results[src]} (not retrying today)")
+                continue
+            except Exception as e:  # network hiccup or a format change
+                results[src] = f"error: {type(e).__name__}: {str(e)[:100]}"
+                print(f"  {src}: {results[src]}")
+                continue
+            hits = 0
+            for it in items:
+                for t in match(it["title"], it["symbols"], names):
+                    rows.append({"seendate": it["seendate"], "ticker": t, "title": it["title"],
+                                 "source": src, "url": it["url"]})
+                    hits += 1
+            print(f"  {src}: {len(items)} releases read, {hits} about our companies")
+        added = store(rows)
+    finally:
+        # Whatever happened, record what each site said today, so a failure
+        # in storing or parsing is visible and the next run knows where it is.
+        ok = any(r.startswith("ok") for r in results.values())
+        state["days"][day] = {"sources": results, "new": added, "ok": ok}
+        ok_days = sorted(d for d, v in state["days"].items() if v.get("ok"))
+        state.update(first_day=ok_days[0] if ok_days else None,
+                     last_day=ok_days[-1] if ok_days else None,
+                     status=("ok" if results and all(r.startswith("ok") for r in results.values())
+                             else "; ".join(f"{k} {v}" for k, v in results.items()) or "failed before reading"),
+                     last_run=now.tz_convert("UTC").strftime("%Y-%m-%dT%H:%M"),
+                     requests_last_run=client.requests)
+        save_state(state)
     print(f"News: {added} new releases about our companies stored "
           f"({client.requests} requests). Status: {state['status']}")
     return state
@@ -548,8 +614,12 @@ class NewsModel:
 
     MIN_ROWS = 1000
 
-    def __init__(self, hold_days: int = 1, base: str | None = None, seed: int = 0):
+    def __init__(self, hold_days: int = 1, base: str | None = None, seed: int = 0,
+                 news: bool = True):
+        """news=False builds the "twin": the same base model, trained on exactly
+        the same rows, but never shown the news. HN's fair comparison."""
         from . import models
+        self.want_news = news
         self.base = base or base_model()
         self.model = models.make(self.base, seed=seed, hold_days=hold_days)
         self.table = feature_table()
@@ -568,11 +638,13 @@ class NewsModel:
 
     def fit(self, X, y):
         cov = self.covered(X.index)
-        self.use_news = cov.sum() >= self.MIN_ROWS
-        if self.use_news:          # learn only from days whose news is complete
-            self.model.fit(self._join(X)[cov], y[cov])
-        else:                      # not enough news yet: behave like the twin
-            self.model.fit(X, y)
+        enough = bool(cov.sum() >= self.MIN_ROWS)
+        # Both HN and its twin learn only from days whose news is complete, so
+        # any difference between them is the news, not a different amount of data.
+        rows = cov if enough else np.ones(len(X), dtype=bool)
+        self.use_news = self.want_news and enough
+        X_in = self._join(X) if self.use_news else X
+        self.model.fit(X_in[rows], y[rows])
         return self
 
     def predict_proba(self, X):

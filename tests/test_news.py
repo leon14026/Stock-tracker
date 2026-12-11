@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from stocktracker import features, model, news, synthetic
+from stocktracker import features, model, models, news, synthetic
 
 
 @pytest.fixture
@@ -203,3 +203,66 @@ def test_hn_finds_a_planted_news_pattern_and_twin_does_not():
         news.set_table(None)
     assert model.auc(hn) > 0.7
     assert model.auc(twin) < 0.56
+
+
+def test_headline_is_about_the_company_not_the_broker_or_the_fund():
+    names = news.load_names()
+    m = lambda title, syms=(): news.match(title, list(syms), names)
+    # brokers writing notes about someone else
+    assert m("bmo capital cuts pt biontech") == []
+    assert m("royal bank of canada raises price target on cheniere energy") == []
+    assert m("scotiabank forecasts strong price appreciation for the dollar") == []
+    assert m("geron stock downgraded scotiabank") == []
+    # ...but the bank as the subject, or the company a broker writes about, still count
+    assert m("royal bank of canada raises dividend") == ["RY.TO"]
+    assert m("price target raised by royal bank of canada for suncor") == ["SU.TO"]
+    assert m("cormark raises national bank of canada tsena price target") == ["NA.TO"]
+    # funds that hold shares: the stock counts, the holder does not
+    assert m("national bank of canada fi reduces stock position in alamo group nysealg") == []
+    assert m("sun life financial inc nyseslf shares sold by bank of nova scotia") == ["SLF.TO"]
+    assert m("central trust co raises stake in canadian pacific kansas city tsecp") == ["CP.TO"]
+    # look-alikes
+    assert m("rbc bearings nyserbc sets new year high") == []
+    assert m("national thermal power corporation") == []
+    assert m("power corporation of canada q3 income declines") == ["POW.TO"]
+    # a TSX-tagged release is about its tags only (banks are underwriters in other releases)
+    assert m("Acme announces bought deal led by RBC Dominion Securities", ["Toronto:ACME"]) == []
+    assert m("Acme and Royal Bank of Canada partner", ["Toronto:RY"]) == ["RY.TO"]
+
+
+def test_twin_trains_on_the_same_rows_as_hn():
+    """The twin never sees the news, but it must learn from exactly the rows
+    HN learns from (days whose news is complete), or the comparison is unfair."""
+    bars, market = synthetic.make_bars(n_tickers=10, n_days=600, signal=0.0, seed=4)
+    ds = features.build_dataset(bars, market, cost=0.001, hold_days=1).dropna(subset=[model.TARGET])
+    cal = market.index
+    # news only covers the second half of the history
+    state = _state_all(first=str(cal[250].date()), last=str(cal[-1].date()))
+    news.set_table(news.build_features(pd.DataFrame(columns=news.COLUMNS), cal, list(bars), state, WORDS))
+    try:
+        seen = {}
+        for name in ("hn", "hn_twin"):
+            m = models.make(name, hold_days=1)
+            orig = m.model.fit
+            m.model.fit = lambda X, y, _o=orig, _n=name: (seen.__setitem__(_n, (len(X), list(X.columns))), _o(X, y))[1]
+            m.fit(ds[model.FEATURES], ds[model.TARGET])
+    finally:
+        news.set_table(None)
+    assert seen["hn"][0] == seen["hn_twin"][0] < len(ds)          # same rows, fewer than all
+    assert len(seen["hn"][1]) == len(seen["hn_twin"][1]) + len(news.NEWS_FEATURES)   # only HN sees news
+
+
+def test_collect_records_the_day_even_if_storing_fails(news_dirs, monkeypatch):
+    c = news.PoliteClient(delay_s=0, opener=opener([NEWSWIRE_INDEX, NEWSWIRE_PAGE, GLOBE], []),
+                          sleep=lambda s: None)
+    monkeypatch.setattr(news, "store", lambda rows: (_ for _ in ()).throw(OSError("disk full")))
+    with pytest.raises(OSError):
+        news.collect(client=c, now=pd.Timestamp("2026-12-10 23:00", tz="UTC"))
+    st = news.load_state()
+    assert "2026-12-10" in st["days"] and st["days"]["2026-12-10"]["sources"]
+
+
+def test_old_state_file_is_treated_as_never_run(news_dirs):
+    news.STATE_FILE.parent.mkdir(exist_ok=True)
+    news.STATE_FILE.write_text('{"status": "ok", "queries": {"a": 1}}')   # the old GDELT-search schema
+    assert news.load_state() == {"days": {}, "status": "never run"}

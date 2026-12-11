@@ -81,9 +81,9 @@ def make(name: str, seed: int = 0, hold_days: int = 1):
     if name in FOUNDATION_MODELS:
         from .foundation import CachedForecast
         return CachedForecast(name, hold_days)
-    if name in NEWS_MODELS:
+    if name in NEWS_MODELS or name.removesuffix("_twin") in NEWS_MODELS:
         from .news import NewsModel
-        return NewsModel(hold_days, seed=seed)
+        return NewsModel(hold_days, seed=seed, news=name in NEWS_MODELS)   # "hn_twin": no news
     if name == "gbm":
         # Heavily regularised on purpose: market data is mostly noise.
         return HistGradientBoostingClassifier(

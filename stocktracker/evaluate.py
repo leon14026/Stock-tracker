@@ -51,6 +51,7 @@ def leaderboard(dataset_for: Callable[[int], pd.DataFrame], market: pd.DataFrame
     step = step_days or settings["leaderboard_step_days"]
     preds: dict[tuple[str, int], pd.DataFrame] = {}
     coverage: dict[tuple[str, int], float] = {}
+    twins: dict[tuple[str, int], pd.DataFrame] = {}
     for hold in sorted({s.hold_days for s in styles.values()}):
         ds = dataset_for(hold)
         for name in model_names(settings):
@@ -65,6 +66,11 @@ def leaderboard(dataset_for: Callable[[int], pd.DataFrame], market: pd.DataFrame
                     continue
                 coverage[(name, hold)] = len(p) / full
             preds[(name, hold)] = p
+            if name in models.NEWS_MODELS:
+                # Same base model, same training rows, no news.
+                tw = model.walk_forward(ds, min_train_days=settings["min_train_days"], step_days=step,
+                                        hold_days=hold, model_name=f"{name}_twin", start_date=start_date)
+                twins[(name, hold)] = tw[tw.index.isin(p.index)]
 
     names = [n for n in model_names(settings) if any(k[0] == n for k in preds)]
     rows, baselines, curves = [], {}, {}
@@ -87,7 +93,7 @@ def leaderboard(dataset_for: Callable[[int], pd.DataFrame], market: pd.DataFrame
                          "auc": _r(model.auc(preds[key])),
                          "edge_vs_buy_all": _r(ms["avg_net_per_trade_%"] - bs["avg_net_per_trade_%"])})
             if name in models.NEWS_MODELS:
-                rows[-1].update(_no_news_twin(preds, name, key, style, settings))
+                rows[-1].update(_no_news_twin(twins, name, key, style, settings))
             series[name] = (1 + table["model"]).cumprod()
             if base_stats is None and name not in models.COVERAGE_MODELS:
                 base_stats, base_curve = bs, (1 + table["baseline_all"]).cumprod()
@@ -120,18 +126,17 @@ def leaderboard(dataset_for: Callable[[int], pd.DataFrame], market: pd.DataFrame
             "baselines": baselines, "curves": curves}
 
 
-def _no_news_twin(preds, name, key, style, settings) -> dict:
-    """The key HN test: the same base model WITHOUT news, on the very same
-    days. If HN doesn't beat its twin, the news adds nothing."""
+def _no_news_twin(twins, name, key, style, settings) -> dict:
+    """The key HN test: the same base model WITHOUT news, trained on the very
+    same rows and scored on the very same days. If HN doesn't beat its twin,
+    the news adds nothing."""
     from .news import base_model
-    twin = base_model()
-    tp = preds.get((twin, key[1]))
-    if tp is None:
+    tp = twins.get(key)
+    if tp is None or tp.empty:
         return {}
-    tp = tp[tp.index.isin(preds[key].index)]
     ms, _, _ = backtest.run(tp, top_n=style.top_n, min_prob=settings["min_prob"],
                             cost=settings["cost"], weekly=style.weekly)
-    return {"twin": twin, "twin_avg_net_pct": _r(ms["avg_net_per_trade_%"]),
+    return {"twin": base_model(), "twin_avg_net_pct": _r(ms["avg_net_per_trade_%"]),
             "twin_total_pct": _r(ms["total_return_%"], 2), "twin_auc": _r(model.auc(tp))}
 
 

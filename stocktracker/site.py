@@ -412,7 +412,7 @@ function renderHN() {
     const lift = r.avg_net_pct - r.twin_avg_net_pct;
     html += `<div class="cards">
       ${card('HN, with news', val(r.avg_net_pct, 3), 'avg per trade · AUC ' + (r.auc == null ? '–' : r.auc.toFixed(3)))}
-      ${card(`${r.twin}, no news`, val(r.twin_avg_net_pct, 3), 'same days · AUC ' + (r.twin_auc == null ? '–' : r.twin_auc.toFixed(3)))}
+      ${card(`${r.twin}, no news`, val(r.twin_avg_net_pct, 3), 'same days and training rows · AUC ' + (r.twin_auc == null ? '–' : r.twin_auc.toFixed(3)))}
       ${card('What the news added', val(lift, 3), 'per trade, HN minus its twin')}
       ${card('Days with news so far', { raw: null, text: ((r.coverage || 0) * 100).toFixed(0) + '%' }, 'of the backtest period')}
     </div>
