@@ -21,6 +21,11 @@ RULES (no learning at all)
 PRETRAINED OPEN-SOURCE MODELS (see foundation.py; not trained on our data)
   kronos    Kronos-small, a finance foundation model (MIT licence).
   chronos   Amazon's Chronos-Bolt-small forecaster (Apache 2.0).
+
+OUR NEWS MODEL (see news.py)
+  hn        Harbinger Northwire: our own model (logistic regression by
+            default) on the price features PLUS news features from headlines
+            scored with our own word list.
 """
 
 from __future__ import annotations
@@ -43,9 +48,12 @@ DESCRIPTIONS = {
     "random": "Rule: random picks",
     "kronos": "Kronos-small, open-source finance model",
     "chronos": "Amazon Chronos-Bolt-small, open-source",
+    "hn": "Harbinger Northwire: our model + our news scores",
 }
 ML_MODELS = {"gbm", "rf", "logreg"}
 FOUNDATION_MODELS = {"kronos", "chronos"}
+NEWS_MODELS = {"hn"}
+COVERAGE_MODELS = FOUNDATION_MODELS | NEWS_MODELS   # scored only where their inputs exist
 
 
 class RuleModel:
@@ -73,6 +81,9 @@ def make(name: str, seed: int = 0, hold_days: int = 1):
     if name in FOUNDATION_MODELS:
         from .foundation import CachedForecast
         return CachedForecast(name, hold_days)
+    if name in NEWS_MODELS:
+        from .news import NewsModel
+        return NewsModel(hold_days, seed=seed)
     if name == "gbm":
         # Heavily regularised on purpose: market data is mostly noise.
         return HistGradientBoostingClassifier(
@@ -91,4 +102,4 @@ def make(name: str, seed: int = 0, hold_days: int = 1):
     raise ValueError(f"Unknown model {name!r}. Options: {', '.join(DESCRIPTIONS)}")
 
 
-__all__ = ["make", "DESCRIPTIONS", "ML_MODELS", "FOUNDATION_MODELS", "FEATURES"]
+__all__ = ["make", "DESCRIPTIONS", "ML_MODELS", "FOUNDATION_MODELS", "NEWS_MODELS", "FEATURES"]

@@ -9,4 +9,5 @@ reports/*
 !reports/leaderboard.json
 !reports/final_test.json
 !reports/market_call_state.json
+!reports/news_state.json
 !reports/forecasts/

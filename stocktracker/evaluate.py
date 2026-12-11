@@ -29,7 +29,19 @@ def _r(x, n=4):
 
 
 def model_names(settings: dict) -> list[str]:
-    return list(settings["models"]) + list(settings.get("foundation_models", []))
+    return (list(settings["models"]) + list(settings.get("foundation_models", []))
+            + list(settings.get("news_models", [])))
+
+
+def runs_in(name: str, style) -> bool:
+    """News models refresh weekly, so they only trade the weekly styles."""
+    return name not in models.NEWS_MODELS or style.weekly
+
+
+def _covered(name: str, index: pd.Index, hold: int):
+    if name in models.FOUNDATION_MODELS:
+        return index.isin(foundation.load_cache(name).index)
+    return models.make(name, hold_days=hold).covered(index)
 
 
 def leaderboard(dataset_for: Callable[[int], pd.DataFrame], market: pd.DataFrame,
@@ -46,9 +58,9 @@ def leaderboard(dataset_for: Callable[[int], pd.DataFrame], market: pd.DataFrame
                 print(f"  walk-forward: {name:<9} hold {hold}d")
             p = model.walk_forward(ds, min_train_days=settings["min_train_days"], step_days=step,
                                    hold_days=hold, model_name=name, start_date=start_date)
-            if name in models.FOUNDATION_MODELS:
+            if name in models.COVERAGE_MODELS:
                 full = len(p)
-                p = p[p.index.isin(foundation.load_cache(name).index)]
+                p = p[_covered(name, p.index, hold)]
                 if p.empty:
                     continue
                 coverage[(name, hold)] = len(p) / full
@@ -60,7 +72,7 @@ def leaderboard(dataset_for: Callable[[int], pd.DataFrame], market: pd.DataFrame
         series, base_stats, base_curve = {}, None, None
         for name in names:
             key = (name, style.hold_days)
-            if key not in preds:
+            if key not in preds or not runs_in(name, style):
                 continue
             ms, bs, table = backtest.run(preds[key], top_n=style.top_n, min_prob=settings["min_prob"],
                                          cost=settings["cost"], weekly=style.weekly)
@@ -74,8 +86,10 @@ def leaderboard(dataset_for: Callable[[int], pd.DataFrame], market: pd.DataFrame
                          "max_dd_pct": _r(ms["max_drawdown_%"], 2),
                          "auc": _r(model.auc(preds[key])),
                          "edge_vs_buy_all": _r(ms["avg_net_per_trade_%"] - bs["avg_net_per_trade_%"])})
+            if name in models.NEWS_MODELS:
+                rows[-1].update(_no_news_twin(preds, name, key, style, settings))
             series[name] = (1 + table["model"]).cumprod()
-            if base_stats is None and name not in models.FOUNDATION_MODELS:
+            if base_stats is None and name not in models.COVERAGE_MODELS:
                 base_stats, base_curve = bs, (1 + table["baseline_all"]).cumprod()
         dates = base_curve.index
         xiu = backtest.buy_and_hold(market, dates)
@@ -104,6 +118,21 @@ def leaderboard(dataset_for: Callable[[int], pd.DataFrame], market: pd.DataFrame
     return {"generated": datetime.now(timezone.utc).isoformat(timespec="minutes"),
             "cost_pct": settings["cost"] * 100, "rows": rows,
             "baselines": baselines, "curves": curves}
+
+
+def _no_news_twin(preds, name, key, style, settings) -> dict:
+    """The key HN test: the same base model WITHOUT news, on the very same
+    days. If HN doesn't beat its twin, the news adds nothing."""
+    from .news import base_model
+    twin = base_model()
+    tp = preds.get((twin, key[1]))
+    if tp is None:
+        return {}
+    tp = tp[tp.index.isin(preds[key].index)]
+    ms, _, _ = backtest.run(tp, top_n=style.top_n, min_prob=settings["min_prob"],
+                            cost=settings["cost"], weekly=style.weekly)
+    return {"twin": twin, "twin_avg_net_pct": _r(ms["avg_net_per_trade_%"]),
+            "twin_total_pct": _r(ms["total_return_%"], 2), "twin_auc": _r(model.auc(tp))}
 
 
 def save(result: dict, name: str):

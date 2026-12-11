@@ -12,7 +12,7 @@ from typing import Callable
 
 import pandas as pd
 
-from . import features, model
+from . import features, model, models
 from .config import ROOT
 
 PAPER_DIR = ROOT / "paper"
@@ -21,7 +21,8 @@ COLUMNS = ["signal_date", "model", "ticker", "prob", "hold_days", "entry_date",
 
 
 def all_models(settings: dict) -> list[str]:
-    return list(settings["models"]) + list(settings.get("foundation_models", []))
+    return (list(settings["models"]) + list(settings.get("foundation_models", []))
+            + list(settings.get("news_models", [])))
 
 
 def log_path(style_name: str):
@@ -93,6 +94,8 @@ def new_signals(dataset_for: Callable[[int], pd.DataFrame], settings: dict,
         today = ds.xs(last, level="Date")
         rows = []
         for name in all_models(settings):
+            if name in models.NEWS_MODELS and not style.weekly:
+                continue  # news is refreshed weekly
             key = (name, style.hold_days)
             if key not in fitted:
                 fitted[key] = model.fit_full(ds, name, style.hold_days)

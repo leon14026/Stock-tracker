@@ -27,6 +27,7 @@ uses, in order.
 | Rule | `reversal` | buy yesterday's losers |
 | Rule | `random` | random picks: anything that can't beat this has no skill |
 | Pretrained | `kronos` | [Kronos-small](https://github.com/shiyu-coder/Kronos), open-source finance foundation model (MIT), used zero-shot |
+| Ours + news | `hn` | **Harbinger Northwire**: our logistic regression on the price features plus weekly news features (headline volume, mood, change in mood, earnings mentions) from GDELT headlines scored with our own word list (`config/hn_words.json`). Always compared with the same model without news. Weekly styles only. |
 | Pretrained | `chronos` | [Chronos-Bolt-small](https://github.com/amazon-science/chronos-forecasting), Amazon's open-source forecaster (Apache 2.0), used zero-shot |
 
 Pretrained models may have seen the backtest years during their own training,
@@ -73,6 +74,7 @@ python -m stocktracker watchlist --style weekly-swing --model gbm
 python -m stocktracker paper-run     # fill finished paper trades, log new picks
 python -m stocktracker paper-report
 python -m stocktracker market-call   # collect + score BNN Market Call picks
+python -m stocktracker news          # Harbinger Northwire: collect + score headlines (polite, time-boxed)
 python -m stocktracker forecast      # Kronos + Chronos (needs requirements-models.txt + torch)
 python -m stocktracker build-site    # writes site/index.html
 python -m stocktracker final-test    # the locked holdout. Once. Seriously.
@@ -92,6 +94,9 @@ python -m pytest -q
 | `stocktracker/paper.py` | Live paper-trading logs |
 | `stocktracker/foundation.py` | Kronos / Chronos forecasts, cached in `reports/forecasts/` |
 | `stocktracker/trackers.py` | Real AI-run ETFs + the graveyard |
+| `stocktracker/news.py` | Harbinger Northwire: polite GDELT collector, our word-list scoring, news features, HN model |
+| `config/hn_queries.csv`, `config/hn_words.json` | Company search names and our sentiment word list (edit freely) |
+| `news/` | Collected headlines, one file per month |
 | `stocktracker/marketcall.py` | Polite BNN Market Call collector + scoring |
 | `stocktracker/site.py` | Static scoreboard site |
 | `.github/workflows/update.yml` | Daily automation + GitHub Pages deploy |

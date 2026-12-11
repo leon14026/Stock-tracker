@@ -190,6 +190,33 @@ question as everything else here: does picking beat holding the index?
 AI pick stocks have mostly closed. Survivorship bias works on strategies too:
 you mostly hear about the ones still alive.
 
+## 11b. Reading the news: Harbinger Northwire
+
+**The question.** Does knowing the week's headlines help pick stocks, beyond
+what prices already show? HN answers it the fair way: the same model,
+trained the same way, with and without news, on the same days.
+
+**From words to numbers.** A model can't read. So each headline gets a
+score from our own word list: "surge", "beats", "upgrade" push it up;
+"plunge", "misses", "lawsuit" push it down; "not" flips the next word. Per
+company per week we keep: how many headlines (attention), the average score
+(mood), how the mood changed vs the last month, and whether earnings came up.
+
+**Why it might not work.** Professionals trade on news within seconds. By
+Friday evening most of the week's news is already in the price, so what's
+left is small. Research finds news mood has a weak, short-lived effect; the
+best-known exception is that stocks tend to keep drifting after a surprise
+earnings result. "News added nothing" is a perfectly good result.
+
+**Timing is everything.** A headline seen after 4 pm counts for the next
+day. Using even one headline from after the close would be peeking at the
+future, and the backtest would look brilliant for no real reason.
+
+**Polite collecting.** GDELT is a public news database built for programs.
+We ask it one question every 6 seconds (it asks for no more than one per 5),
+name ourselves honestly, and stop for the day if it says slow down. History
+fills in a little every weekday, so HN's backtest grows over a few weeks.
+
 ## 12. Rules for you (international student in Canada)
 
 *General information, not legal or tax advice. Confirm with a professional.*

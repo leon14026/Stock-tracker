@@ -1,5 +1,5 @@
 # Runs after every TSX close (Mon-Fri): downloads prices, collects BNN Market
-# Call picks, runs the pretrained open-source models, scores and logs paper
+# Call picks, collects news headlines for Harbinger Northwire, runs the pretrained open-source models, scores and logs paper
 # trades for every model, rebuilds the backtest leaderboard on Fridays,
 # commits the logs, and publishes the site to GitHub Pages.
 #
@@ -32,7 +32,7 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
 
@@ -50,6 +50,11 @@ jobs:
       - name: BNN Market Call picks (polite; falls back to the manual list if blocked)
         continue-on-error: true
         run: python -m stocktracker market-call
+
+      - name: Harbinger Northwire news (GDELT, 1 request / 6 s, time-boxed, stops if asked)
+        continue-on-error: true
+        timeout-minutes: 30
+        run: python -m stocktracker news
 
       - name: Cache downloaded model weights
         uses: actions/cache@v4
@@ -94,7 +99,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A paper reports config 2>/dev/null || true
+          git add -A paper reports config news 2>/dev/null || true
           if git diff --cached --quiet; then echo "Nothing to commit"; else
             git commit -m "Scoreboard update $(date -u +%Y-%m-%d)"
             git pull --rebase --autostash && git push

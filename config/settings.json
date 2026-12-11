@@ -38,5 +38,13 @@
     "AIEQ": "AI picks built on IBM Watson (US, in USD)",
     "ARTI.TO": "Generative-AI picks (TSX)"
   },
-  "forecast_budget_minutes": 25
+  "forecast_budget_minutes": 25,
+  "news_models": [
+    "hn"
+  ],
+  "hn": {
+    "base_model": "logreg",
+    "_why": "logistic regression had the best weekly-swing backtest; HN is always compared with it run without news"
+  },
+  "news_budget_minutes": 25
 }

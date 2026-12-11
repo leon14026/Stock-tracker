@@ -7,7 +7,7 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import marketcall, models, trackers
+from . import marketcall, models, news, trackers
 from .config import ROOT
 from .evaluate import REPORTS
 
@@ -28,6 +28,9 @@ def build(settings: dict, paper_summary: dict, out_dir: Path = SITE_DIR) -> Path
         "featured": settings["featured_model"],
         "models": settings["models"],
         "fm": settings.get("foundation_models", []),
+        "nm": settings.get("news_models", []),
+        "news": news.status(),
+        "hn_base": settings.get("hn", {}).get("base_model", "logreg"),
         "rules": ["momentum", "reversal", "random"],
         "trackers": settings.get("trackers", {}),
         "ai_funds": trackers.summary(settings),
@@ -143,6 +146,14 @@ TEMPLATE = r"""<!DOCTYPE html>
     <div id="bt-body"></div>
   </section>
 
+  <section id="hn">
+    <h2>Harbinger Northwire: does the news help?</h2>
+    <p class="sub">Our own experiment. Every week HN reads the headlines about each company, scores them
+      with our own word list, and adds that to our best model. The real question is whether it beats the
+      same model run without news, on the very same days.</p>
+    <div id="hn-body"></div>
+  </section>
+
   <section id="final">
     <h2>Locked final test</h2>
     <div id="final-body"></div>
@@ -178,14 +189,15 @@ const D = __DATA__;
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const COLORS = { gbm: css('--series-1'), rf: css('--series-2'), logreg: css('--series-3'),
   momentum: css('--series-4'), reversal: css('--series-5'), random: css('--series-7'),
-  kronos: css('--series-6'), chronos: css('--series-8'),
+  kronos: css('--series-6'), chronos: css('--series-8'), hn: css('--series-3'),
   'buy-all': css('--text-faint'), 'XIU (hold)': css('--text-primary') };
 Object.keys(D.trackers || {}).forEach((t, i) => COLORS[`${t} (hold)`] = ['#7a7a7a', '#3d3d3d'][i % 2]);
-const ALL = [...D.models, ...(D.fm || [])];
+const ALL = [...D.models, ...(D.fm || []), ...(D.nm || [])];
+const NM = m => (D.nm || []).includes(m);
 const BENCH = ['buy-all', 'XIU (hold)', ...Object.keys(D.trackers || {}).map(t => `${t} (hold)`)];
 const RULE = m => (D.rules || []).includes(m);
 const FM = m => (D.fm || []).includes(m);
-const kind = m => D.ml.includes(m) ? 'machine learning, trained here' : FM(m) ? 'open-source, pretrained elsewhere' : 'fixed rule, no learning';
+const kind = m => D.ml.includes(m) ? 'machine learning, trained here' : NM(m) ? 'our news model, trained here' : FM(m) ? 'open-source, pretrained elsewhere' : 'fixed rule, no learning';
 const name = (m, cov) => `${sw(m)}${m}${FM(m) ? '<sup title="Pretrained on public data that may include these years">†</sup>' : ''}` +
   `<span class="desc">${D.descriptions[m] || ''}${cov != null && cov < 0.999 ? ` · ${(cov * 100).toFixed(0)}% of days so far` : ''}</span>`;
 const pct = (v, d = 2) => v == null ? '–' : (v > 0 ? '+' : '') + v.toFixed(d) + '%';
@@ -204,6 +216,7 @@ function meta() {
     `Every trade pays ${D.cost_pct.toFixed(2)}% round trip for spread, slippage and fees.`;
   document.getElementById('model-list').innerHTML = ALL.map(m =>
     `<dt>${sw(m)}${m}</dt><dd>${D.descriptions[m]} (${kind(m)})</dd>`).join('') +
+    `<dt>hn (Harbinger Northwire)</dt><dd>Reads each company's headlines weekly (from the free GDELT news database, one polite request every 6 seconds), scores them with our own word list, and adds news volume, mood, change in mood and earnings mentions to ${D.hn_base}. Long-dashed line in ${D.hn_base}'s colour.</dd>` +
     `<dt>† Pretrained models</dt><dd>Kronos and Chronos learned from huge public datasets that may include the years tested here, so their backtests can be flattered. Their live paper trades are the clean test.</dd>`;
   document.getElementById('foot').innerHTML =
     `Educational project, not financial advice. Paper trades only; nothing here is a recommendation to buy or sell. ` +
@@ -225,7 +238,7 @@ function lineChart(id, dates, series, order) {
   const ds = order.filter(k => series[k]).map(k => ({
     label: k, data: series[k], borderColor: COLORS[k] || '#999', backgroundColor: COLORS[k] || '#999',
     borderWidth: k === 'XIU (hold)' || k === D.featured ? 2.5 : 2,
-    borderDash: RULE(k) ? [5, 4] : k === 'buy-all' ? [2, 3] : k.endsWith(' (hold)') && k !== 'XIU (hold)' ? [8, 3, 2, 3] : [],
+    borderDash: NM(k) ? [12, 4] : RULE(k) ? [5, 4] : k === 'buy-all' ? [2, 3] : k.endsWith(' (hold)') && k !== 'XIU (hold)' ? [8, 3, 2, 3] : [],
     spanGaps: false,
     pointRadius: 0, pointHoverRadius: 5, tension: 0 }));
   charts[id] = new Chart(document.getElementById(id), {
@@ -379,9 +392,39 @@ function renderPros() {
   el.innerHTML = html;
 }
 
+function renderHN() {
+  const el = document.getElementById('hn-body');
+  if (!(D.nm || []).length) { el.closest('section').style.display = 'none'; return; }
+  const n = D.news || {};
+  const done = n.windows_total ? n.windows_fetched / n.windows_total : 0;
+  let html = `<div class="meta" style="margin-bottom:12px">${[
+    `News history collected: ${(done * 100).toFixed(0)}%`,
+    n.last_run ? `Last read ${n.last_run.replace('T', ' ')} UTC` : 'Not run yet',
+    n.status ? `Status: ${n.status}` : ''].filter(Boolean).map(t => `<span class="chip">${t}</span>`).join('')}</div>`;
+  if (!D.styles[style] || !style.startsWith('weekly')) {
+    el.innerHTML = html + `<div class="empty">HN reads the news once a week, so it only trades the weekly styles. Pick a weekly tab above.</div>`;
+    return;
+  }
+  const lb = D.leaderboard;
+  const r = lb && lb.rows.find(x => x.style === style && NM(x.model));
+  if (!r || r.twin_avg_net_pct == null) {
+    html += `<div class="empty">Still collecting news history (a little every weekday, politely). The head-to-head test appears once enough weeks are covered.</div>`;
+  } else {
+    const lift = r.avg_net_pct - r.twin_avg_net_pct;
+    html += `<div class="cards">
+      ${card('HN, with news', val(r.avg_net_pct, 3), 'avg per trade · AUC ' + (r.auc == null ? '–' : r.auc.toFixed(3)))}
+      ${card(`${r.twin}, no news`, val(r.twin_avg_net_pct, 3), 'same days · AUC ' + (r.twin_auc == null ? '–' : r.twin_auc.toFixed(3)))}
+      ${card('What the news added', val(lift, 3), 'per trade, HN minus its twin')}
+      ${card('Days with news so far', { raw: null, text: ((r.coverage || 0) * 100).toFixed(0) + '%' }, 'of the backtest period')}
+    </div>
+    <p class="chart-note">${Math.abs(lift) < 0.05 ? 'A difference this small is well within luck.' : lift > 0 ? 'News helped in this backtest. Watch whether it holds up in live paper trades.' : 'News hurt in this backtest: the headlines added noise, not signal.'}</p>`;
+  }
+  el.innerHTML = html;
+}
+
 function render() {
   document.querySelectorAll('.tab').forEach(b => b.setAttribute('aria-selected', b.textContent === style));
-  renderLive(); renderBoard(); renderFinal(); renderPros();
+  renderLive(); renderBoard(); renderHN(); renderFinal(); renderPros();
 }
 
 meta(); tabs(); render();
