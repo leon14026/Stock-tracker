@@ -40,7 +40,8 @@
   },
   "forecast_budget_minutes": 25,
   "news_models": [
-    "hn"
+    "hn",
+    "hn_sun"
   ],
   "hn": {
     "base_model": "logreg",

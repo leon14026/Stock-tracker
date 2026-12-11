@@ -189,7 +189,7 @@ const D = __DATA__;
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const COLORS = { gbm: css('--series-1'), rf: css('--series-2'), logreg: css('--series-3'),
   momentum: css('--series-4'), reversal: css('--series-5'), random: css('--series-7'),
-  kronos: css('--series-6'), chronos: css('--series-8'), hn: css('--series-3'),
+  kronos: css('--series-6'), chronos: css('--series-8'), hn: css('--series-3'), hn_sun: '#a05195',
   'buy-all': css('--text-faint'), 'XIU (hold)': css('--text-primary') };
 Object.keys(D.trackers || {}).forEach((t, i) => COLORS[`${t} (hold)`] = ['#7a7a7a', '#3d3d3d'][i % 2]);
 const ALL = [...D.models, ...(D.fm || []), ...(D.nm || [])];
@@ -216,6 +216,7 @@ function meta() {
     `Every trade pays ${D.cost_pct.toFixed(2)}% round trip for spread, slippage and fees.`;
   document.getElementById('model-list').innerHTML = ALL.map(m =>
     `<dt>${sw(m)}${m}</dt><dd>${D.descriptions[m]} (${kind(m)})</dd>`).join('') +
+    `<dt>hn_sun (Harbinger Northwire, Sunday timing)</dt><dd>The same model as hn, tested a second way: headlines from Friday 4 pm to Sunday noon count, and it picks Sunday evening instead of right after Friday's close. Both versions run side by side so we can see which timing is better.</dd>` +
     `<dt>hn (Harbinger Northwire)</dt><dd>Reads Canadian companies' press releases every weekday (from the news sitemaps Newswire.ca and GlobeNewswire publish for crawlers, about 9 polite requests a day), scores the headlines with our own word list, and adds news volume, mood, change in mood and earnings mentions to ${D.hn_base}. Long-dashed line in ${D.hn_base}'s colour.</dd>` +
     `<dt>† Pretrained models</dt><dd>Kronos and Chronos learned from huge public datasets that may include the years tested here, so their backtests can be flattered. Their live paper trades are the clean test.</dd>`;
   document.getElementById('foot').innerHTML =
@@ -405,18 +406,26 @@ function renderHN() {
     return;
   }
   const lb = D.leaderboard;
-  const r = lb && lb.rows.find(x => x.style === style && NM(x.model));
-  if (!r || r.twin_avg_net_pct == null) {
+  const rs = lb ? lb.rows.filter(x => x.style === style && NM(x.model)) : [];
+  if (!rs.length || rs.every(r => r.twin_avg_net_pct == null)) {
     html += `<div class="empty">HN only has news from the day collection started, so it needs at least 4 weeks of collected releases before its first test, and months before the result means much.</div>`;
-  } else {
+  }
+  const label = { hn: 'HN, Friday timing (news up to Friday close, picks Friday evening)',
+                  hn_sun: 'HN, Sunday timing (weekend news counts, picks Sunday evening)' };
+  rs.filter(r => r.twin_avg_net_pct != null).forEach(r => {
     const lift = r.avg_net_pct - r.twin_avg_net_pct;
-    html += `<div class="cards">
+    html += `<h3 style="margin:18px 0 8px;font-size:15px">${label[r.model] || r.model}</h3><div class="cards">
       ${card('HN, with news', val(r.avg_net_pct, 3), 'avg per trade · AUC ' + (r.auc == null ? '–' : r.auc.toFixed(3)))}
       ${card(`${r.twin}, no news`, val(r.twin_avg_net_pct, 3), 'same days and training rows · AUC ' + (r.twin_auc == null ? '–' : r.twin_auc.toFixed(3)))}
       ${card('What the news added', val(lift, 3), 'per trade, HN minus its twin')}
       ${card('Days with news so far', { raw: null, text: ((r.coverage || 0) * 100).toFixed(0) + '%' }, 'of the backtest period')}
     </div>
     <p class="chart-note">${Math.abs(lift) < 0.05 ? 'A difference this small is well within luck.' : lift > 0 ? 'News helped in this backtest. Watch whether it holds up in live paper trades.' : 'News hurt in this backtest: the headlines added noise, not signal.'}</p>`;
+  });
+  const a = rs.find(r => r.model === 'hn'), b = rs.find(r => r.model === 'hn_sun');
+  if (a && b && a.twin_avg_net_pct != null && b.twin_avg_net_pct != null) {
+    const d = (b.avg_net_pct - a.avg_net_pct);
+    html += `<p class="chart-note"><b>Timing comparison:</b> Sunday timing minus Friday timing is ${val(d, 3).text || d.toFixed(3)} per trade. ${Math.abs(d) < 0.05 ? 'Too close to call.' : d > 0 ? 'Sunday timing looks better in the backtest.' : 'Friday timing looks better in the backtest.'}</p>`;
   }
   el.innerHTML = html;
 }

@@ -450,22 +450,25 @@ def collect(client: PoliteClient | None = None, now: pd.Timestamp | None = None,
 # --------------------------------------------------------------------------
 # Features
 
-def trading_date(seendate: pd.Series, calendar: pd.DatetimeIndex) -> pd.Series:
+def trading_date(seendate: pd.Series, calendar: pd.DatetimeIndex, sunday: bool = False) -> pd.Series:
     """The trading day whose row a headline belongs to.
 
     Seen before 4 pm Toronto -> that day (or the next trading day if a
     weekend/holiday); seen at/after 4 pm -> the next trading day.
 
-    One exception, because HN decides on Sunday evening: from Friday 4 pm
-    until Sunday noon, headlines belong to FRIDAY's row. The weekly trade is
-    entered at Monday's open, so a headline from Saturday is known in time.
-    (Sunday noon, not later: GDELT's Sunday file isn't out by Sunday evening.)
+    sunday=True is the "Sunday timing" variant (hn_sun): HN decides on Sunday
+    evening, so from Friday 4 pm until Sunday noon headlines belong to FRIDAY's
+    row. The weekly trade is entered at Monday's open, so a Saturday headline
+    is known in time. (Sunday noon, not later: GDELT's Sunday file isn't out by
+    Sunday evening.) The default is the original Friday-close timing (hn).
     """
     ts = pd.to_datetime(seendate, format="%Y%m%dT%H%M%SZ", utc=True).dt.tz_convert(TZ)
     dow, hour = ts.dt.dayofweek, ts.dt.hour
     day = ts.dt.tz_localize(None).dt.normalize()
-    weekend = ((dow == 4) & (hour >= CLOSE_HOUR)) | (dow == 5) | ((dow == 6) & (hour < WEEKEND_CUTOFF_HOUR))
-    day = day.where(~weekend, day - pd.to_timedelta(dow - 4, unit="D"))
+    weekend = pd.Series(False, index=ts.index)
+    if sunday:
+        weekend = ((dow == 4) & (hour >= CLOSE_HOUR)) | (dow == 5) | ((dow == 6) & (hour < WEEKEND_CUTOFF_HOUR))
+        day = day.where(~weekend, day - pd.to_timedelta(dow - 4, unit="D"))
     day = day + pd.to_timedelta(((hour >= CLOSE_HOUR) & ~weekend).astype(int), unit="D")
     pos = calendar.searchsorted(day.to_numpy())
     out = pd.Series(pd.NaT, index=seendate.index, dtype="datetime64[ns]")
@@ -497,7 +500,8 @@ def coverage_state() -> dict:
     return state
 
 
-def coverage_mask(state: dict, calendar: pd.DatetimeIndex, tickers: list[str]) -> pd.DataFrame:
+def coverage_mask(state: dict, calendar: pd.DatetimeIndex, tickers: list[str],
+                  sunday: bool = False) -> pd.DataFrame:
     """True on days whose news we have fully: from COVER_DAYS after a window
     starts (so the rolling 4-week numbers are complete) through its last day.
     The sitemap window and the GDELT history window are combined."""
@@ -507,7 +511,7 @@ def coverage_mask(state: dict, calendar: pd.DatetimeIndex, tickers: list[str]) -
               (calendar <= pd.Timestamp(last))
     # A missing file is unknown. So is any later day whose 20-trading-day
     # window would have counted that gap as zero headlines.
-    unknown = unknown_trading_days(state, calendar)
+    unknown = unknown_trading_days(state, calendar, sunday)
     if len(unknown):
         bad = pd.Series(calendar.isin(unknown), index=calendar)
         bad = bad.rolling(20, min_periods=1).max().fillna(0).astype(bool)
@@ -515,7 +519,7 @@ def coverage_mask(state: dict, calendar: pd.DatetimeIndex, tickers: list[str]) -
     return pd.DataFrame({t: ok for t in tickers}, index=calendar)
 
 
-def unknown_trading_days(state: dict, calendar: pd.DatetimeIndex) -> pd.DatetimeIndex:
+def unknown_trading_days(state: dict, calendar: pd.DatetimeIndex, sunday: bool = False) -> pd.DatetimeIndex:
     """Trading days whose news file was missing. A missing day is unknown,
     not a day with zero headlines. The file date is stamped 23:59 UTC, so
     the unknown session is the next one, same as a stored headline."""
@@ -527,12 +531,12 @@ def unknown_trading_days(state: dict, calendar: pd.DatetimeIndex) -> pd.Datetime
             stamps.append(f"{s}T235900Z")
     if not stamps or len(calendar) == 0:
         return pd.DatetimeIndex([])
-    mapped = trading_date(pd.Series(stamps), pd.DatetimeIndex(calendar))
+    mapped = trading_date(pd.Series(stamps), pd.DatetimeIndex(calendar), sunday)
     return pd.DatetimeIndex(mapped.dropna().unique())
 
 
 def build_features(heads: pd.DataFrame, calendar: pd.DatetimeIndex, tickers: list[str],
-                   state: dict, words=None) -> pd.DataFrame:
+                   state: dict, words=None, sunday: bool = False) -> pd.DataFrame:
     """One row per (Date, ticker) with the HN news features (NaN where the
     news history isn't complete yet)."""
     calendar = pd.DatetimeIndex(sorted(calendar))
@@ -541,7 +545,7 @@ def build_features(heads: pd.DataFrame, calendar: pd.DatetimeIndex, tickers: lis
     N, S, E = zeros.copy(), zeros.copy(), zeros.copy()
     if len(heads):
         h = heads[heads["ticker"].isin(tickers)].copy()
-        h["Date"] = trading_date(h["seendate"], calendar)
+        h["Date"] = trading_date(h["seendate"], calendar, sunday)
         h = h.dropna(subset=["Date"])
         scored = [score_title(t, words) for t in h["title"]]
         h["s"] = [s for s, _ in scored]
@@ -553,7 +557,7 @@ def build_features(heads: pd.DataFrame, calendar: pd.DatetimeIndex, tickers: lis
 
     # A missing file is unknown. Leave it blank, and blank any later day
     # whose 5- or 20-day window would have treated that gap as zero news.
-    unknown = unknown_trading_days(state, calendar)
+    unknown = unknown_trading_days(state, calendar, sunday)
     if len(unknown):
         N.loc[N.index.isin(unknown)] = np.nan
         S.loc[S.index.isin(unknown)] = np.nan
@@ -571,7 +575,7 @@ def build_features(heads: pd.DataFrame, calendar: pd.DatetimeIndex, tickers: lis
     sent5 = (s5 / n5.where(n5 > 0)).fillna(0.0)
     sent20 = (s20 / n20.where(n20 > 0)).fillna(0.0)
     attention = np.log((n5 + 1) / (n20 * 5 / 20 + 1))
-    mask = coverage_mask(state, calendar, tickers)
+    mask = coverage_mask(state, calendar, tickers, sunday)
     mkt = (s5.where(mask).sum(axis=1) / n5.where(mask).sum(axis=1).replace(0, np.nan)).fillna(0.0)
     feats = {
         "hn_count": np.log1p(n5),
@@ -587,28 +591,33 @@ def build_features(heads: pd.DataFrame, calendar: pd.DatetimeIndex, tickers: lis
                         index=idx)
 
 
-_TABLE: pd.DataFrame | None = None
+_TABLES: dict[str, pd.DataFrame] = {}
 
 
-def set_table(table: pd.DataFrame | None):
-    global _TABLE
-    _TABLE = table
+def set_table(table: pd.DataFrame | None, variant: str = "fri"):
+    """Tests: plant a feature table for one timing variant ("fri" or "sun");
+    None clears them all."""
+    if table is None:
+        _TABLES.clear()
+    else:
+        _TABLES[variant] = table
 
 
-def feature_table() -> pd.DataFrame:
-    """News features for every cached trading day, computed once per run."""
-    global _TABLE
-    if _TABLE is None:
+def feature_table(variant: str = "fri") -> pd.DataFrame:
+    """News features for every cached trading day, computed once per run.
+    variant "fri": news up to Friday's close (hn). "sun": weekend news counts
+    for Friday's row, picks made Sunday evening (hn_sun)."""
+    if variant not in _TABLES:
         from . import data
         mkt_path = data._cache_path(data.MARKET_TICKER)
         if not mkt_path.exists():
-            _TABLE = pd.DataFrame(columns=NEWS_FEATURES,
-                                  index=pd.MultiIndex.from_arrays([[], []], names=["Date", "ticker"]))
-            return _TABLE
+            return pd.DataFrame(columns=NEWS_FEATURES,
+                                index=pd.MultiIndex.from_arrays([[], []], names=["Date", "ticker"]))
         _, market = data.load_cached([])
         tickers = list(load_names())
-        _TABLE = build_features(load_headlines(), market.index, tickers, coverage_state())
-    return _TABLE
+        _TABLES[variant] = build_features(load_headlines(), market.index, tickers, coverage_state(),
+                                          sunday=(variant == "sun"))
+    return _TABLES[variant]
 
 
 # --------------------------------------------------------------------------
@@ -626,14 +635,14 @@ class NewsModel:
     MIN_ROWS = 1000
 
     def __init__(self, hold_days: int = 1, base: str | None = None, seed: int = 0,
-                 news: bool = True):
+                 news: bool = True, variant: str = "fri"):
         """news=False builds the "twin": the same base model, trained on exactly
         the same rows, but never shown the news. HN's fair comparison."""
         from . import models
         self.want_news = news
         self.base = base or base_model()
         self.model = models.make(self.base, seed=seed, hold_days=hold_days)
-        self.table = feature_table()
+        self.table = feature_table(variant)
 
     def _join(self, X: pd.DataFrame) -> pd.DataFrame:
         from .model import require_date_index

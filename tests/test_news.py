@@ -55,13 +55,25 @@ def test_trading_date_respects_the_close():
     cal = pd.bdate_range("2026-01-05", "2026-01-16")            # Mon 5 .. Fri 16
     seen = pd.Series([
         "20260109T205900Z",   # Fri 15:59 Toronto  -> Fri
+        "20260109T210000Z",   # Fri 16:00 Toronto  -> next Mon
+        "20260110T150000Z",   # Saturday           -> Mon
+        "20260106T040000Z",   # Mon 23:00 Toronto  -> Tue
+    ])
+    got = news.trading_date(seen, cal)
+    assert [d.strftime("%a %d") for d in got] == ["Fri 09", "Mon 12", "Mon 12", "Tue 06"]
+
+
+def test_sunday_timing_moves_weekend_news_to_fridays_row():
+    cal = pd.bdate_range("2026-01-05", "2026-01-16")
+    seen = pd.Series([
+        "20260109T205900Z",   # Fri 15:59 Toronto  -> Fri
         "20260109T210000Z",   # Fri 16:00 Toronto  -> still Fri (HN decides Sunday evening)
         "20260110T150000Z",   # Saturday           -> Fri
         "20260111T165900Z",   # Sun 11:59 Toronto  -> Fri
         "20260111T170000Z",   # Sun 12:00 Toronto  -> Mon (too late for the Sunday decision)
-        "20260106T040000Z",   # Mon 23:00 Toronto  -> Tue
+        "20260106T040000Z",   # Mon 23:00 Toronto  -> Tue (weekdays unchanged)
     ])
-    got = news.trading_date(seen, cal)
+    got = news.trading_date(seen, cal, sunday=True)
     assert [d.strftime("%a %d") for d in got] == ["Fri 09", "Fri 09", "Fri 09", "Fri 09", "Mon 12", "Tue 06"]
 
 
@@ -72,22 +84,22 @@ def _state_all(first="2025-01-01", last="2026-12-31"):
 def test_after_close_headline_does_not_leak_into_that_day():
     cal = pd.bdate_range("2026-03-02", "2026-03-20")
     state = _state_all()
-    heads = pd.DataFrame([{"seendate": "20260304T220000Z", "ticker": "AAA.TO",   # Wed 17:00
+    heads = pd.DataFrame([{"seendate": "20260306T220000Z", "ticker": "AAA.TO",   # Fri 17:00
                            "title": "AAA shares surge", "source": "x", "url": "u"}])
     f = news.build_features(heads, cal, ["AAA.TO"], state, WORDS)
-    assert f.loc[(pd.Timestamp("2026-03-04"), "AAA.TO"), "hn_sent"] == 0.0
-    assert f.loc[(pd.Timestamp("2026-03-05"), "AAA.TO"), "hn_sent"] == 1.0
-    assert f.loc[(pd.Timestamp("2026-03-05"), "AAA.TO"), "hn_count"] == pytest.approx(np.log(2))
+    assert f.loc[(pd.Timestamp("2026-03-06"), "AAA.TO"), "hn_sent"] == 0.0
+    assert f.loc[(pd.Timestamp("2026-03-09"), "AAA.TO"), "hn_sent"] == 1.0
+    assert f.loc[(pd.Timestamp("2026-03-09"), "AAA.TO"), "hn_count"] == pytest.approx(np.log(2))
 
 
-def test_weekend_news_counts_for_fridays_row_only_up_to_sunday_noon():
+def test_sunday_timing_features_hold_weekend_news_only_up_to_sunday_noon():
     cal = pd.bdate_range("2026-03-02", "2026-03-20")
     heads = pd.DataFrame([
         {"seendate": "20260307T150000Z", "ticker": "AAA.TO", "title": "AAA shares surge",      # Sat 10:00
          "source": "x", "url": "u1"},
         {"seendate": "20260308T190000Z", "ticker": "AAA.TO", "title": "AAA shares plunges",    # Sun 15:00
          "source": "x", "url": "u2"}])
-    f = news.build_features(heads, cal, ["AAA.TO"], _state_all(), WORDS)
+    f = news.build_features(heads, cal, ["AAA.TO"], _state_all(), WORDS, sunday=True)
     fri, mon = pd.Timestamp("2026-03-06"), pd.Timestamp("2026-03-09")
     assert f.loc[(fri, "AAA.TO"), "hn_sent"] == 1.0      # only Saturday's headline, known before Monday's open
     assert f.loc[(mon, "AAA.TO"), "hn_sent"] == 0.0      # Monday's 5-day average now also holds Sunday's (+1, -1)
@@ -281,3 +293,14 @@ def test_old_state_file_is_treated_as_never_run(news_dirs):
     news.STATE_FILE.parent.mkdir(exist_ok=True)
     news.STATE_FILE.write_text('{"status": "ok", "queries": {"a": 1}}')   # the old GDELT-search schema
     assert news.load_state() == {"days": {}, "status": "never run"}
+
+
+def test_friday_timing_is_unchanged_by_the_sunday_variant():
+    cal = pd.bdate_range("2026-03-02", "2026-03-20")
+    heads = pd.DataFrame([{"seendate": "20260307T150000Z", "ticker": "AAA.TO",   # Saturday
+                           "title": "AAA shares surge", "source": "x", "url": "u1"}])
+    fri = news.build_features(heads, cal, ["AAA.TO"], _state_all(), WORDS)
+    sun = news.build_features(heads, cal, ["AAA.TO"], _state_all(), WORDS, sunday=True)
+    d = pd.Timestamp("2026-03-06")
+    assert fri.loc[(d, "AAA.TO"), "hn_sent"] == 0.0 and sun.loc[(d, "AAA.TO"), "hn_sent"] == 1.0
+    assert models.make("hn_sun", hold_days=1).table is not models.make("hn", hold_days=1).table

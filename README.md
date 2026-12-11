@@ -125,9 +125,10 @@ python -m stocktracker gdelt-history              # resumes the full history
 python -m stocktracker gdelt-history --max-days 5 # what the weekday job runs
 ```
 
-**When HN picks:** every other model picks right after Friday's close. HN waits
-for Sunday evening so weekend headlines are in (Friday 4 pm to Sunday noon count
-for Friday's row, in the backtest too). It is still before Monday's open.
+**Two HN timings, side by side:** `hn` uses news up to Friday's close and picks
+right after it. `hn_sun` also counts weekend headlines (Friday 4 pm to Sunday
+noon, in the backtest too) and picks Sunday evening, still before Monday's
+open. Both are tested against a no-news twin so we can choose by evidence.
 
 ## Automation
 

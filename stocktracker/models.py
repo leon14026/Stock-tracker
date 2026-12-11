@@ -48,11 +48,12 @@ DESCRIPTIONS = {
     "random": "Rule: random picks",
     "kronos": "Kronos-small, open-source finance model",
     "chronos": "Amazon Chronos-Bolt-small, open-source",
-    "hn": "Harbinger Northwire: our model + our news scores",
+    "hn": "Harbinger Northwire: our model + our news scores (news up to Friday's close)",
+    "hn_sun": "Harbinger Northwire, Sunday timing: same, but weekend news counts and it picks Sunday evening",
 }
 ML_MODELS = {"gbm", "rf", "logreg"}
 FOUNDATION_MODELS = {"kronos", "chronos"}
-NEWS_MODELS = {"hn"}
+NEWS_MODELS = {"hn", "hn_sun"}
 COVERAGE_MODELS = FOUNDATION_MODELS | NEWS_MODELS   # scored only where their inputs exist
 
 
@@ -83,7 +84,9 @@ def make(name: str, seed: int = 0, hold_days: int = 1):
         return CachedForecast(name, hold_days)
     if name in NEWS_MODELS or name.removesuffix("_twin") in NEWS_MODELS:
         from .news import NewsModel
-        return NewsModel(hold_days, seed=seed, news=name in NEWS_MODELS)   # "hn_twin": no news
+        base = name.removesuffix("_twin")
+        return NewsModel(hold_days, seed=seed, news=name in NEWS_MODELS,   # "hn_twin": no news
+                         variant="sun" if base == "hn_sun" else "fri")
     if name == "gbm":
         # Heavily regularised on purpose: market data is mostly noise.
         return HistGradientBoostingClassifier(

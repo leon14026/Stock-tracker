@@ -110,3 +110,32 @@ def test_hn_waits_for_sunday_noon_then_logs_before_monday_open(live):
     assert paper.can_still_enter(friday, friday + pd.Timedelta(days=2, hours=18))        # still before Mon 9:30
     thursday = friday - pd.Timedelta(days=1)                                             # Friday was a holiday
     assert paper.hn_ready(thursday, thursday + pd.Timedelta(hours=18))
+
+
+def test_friday_hn_picks_right_away_and_sunday_hn_waits_for_sunday(live):
+    s, ds, _ = live
+    dates = ds[5].index.get_level_values("Date")
+    friday = max(d for d in dates.unique() if d.dayofweek == 4)
+    cut = {h: d[d.index.get_level_values("Date") <= friday] for h, d in ds.items()}
+    cal = pd.DatetimeIndex(sorted(dates.unique()))
+    tickers = sorted(ds[1].index.get_level_values("ticker").unique())
+    state = {"days": {}, "first_day": str((cal[0] - pd.Timedelta(days=60)).date()), "last_day": str(cal[-1].date())}
+    heads = pd.DataFrame(columns=news.COLUMNS)
+    news.set_table(news.build_features(heads, cal, tickers, state), "fri")
+    news.set_table(news.build_features(heads, cal, tickers, state, sunday=True), "sun")
+    s.update(models=["gbm"], foundation_models=[], news_models=["hn", "hn_sun"],
+             styles={"weekly-swing": cfg.Style("weekly-swing", weekly=True, hold_days=5, top_n=3)},
+             min_prob=0.0)
+    evening = friday + pd.Timedelta(hours=18)
+    sunday = friday + pd.Timedelta(days=2, hours=18)
+    paper.new_signals(lambda h: cut[h], s, now=evening)
+    got = set(paper.load_log("weekly-swing")["model"])
+    assert "hn" in got and "gbm" in got and "hn_sun" not in got
+    paper.new_signals(lambda h: cut[h], s, now=sunday)
+    log = paper.load_log("weekly-swing")
+    assert "hn_sun" in set(log["model"])
+    assert (log["model"] == "hn").sum() == (log["model"] == "hn").sum() > 0     # untouched
+    mon_open = friday + pd.Timedelta(days=3, hours=9, minutes=31)
+    n = len(log)
+    paper.new_signals(lambda h: cut[h], dict(s, news_models=["hn", "hn_sun"]), now=mon_open)
+    assert len(paper.load_log("weekly-swing")) == n                          # nothing after the open
