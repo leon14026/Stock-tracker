@@ -46,6 +46,7 @@ def env() -> dict:
     return out
 
 
+# Used by `compare`; the result lands in reports/leaderboard.json under fingerprint.tickers.
 def tickers(bars: dict, market: pd.DataFrame, before: pd.Timestamp) -> dict:
     """Per stock, over the dates before the locked holdout: how many rows, and
     hashes of the prices at different roundings. If the cent-rounded closes
