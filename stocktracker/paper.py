@@ -12,7 +12,7 @@ from typing import Callable
 
 import pandas as pd
 
-from . import features, model, models
+from . import features, model, models, trackers
 from .config import ROOT
 
 PAPER_DIR = ROOT / "paper"
@@ -129,6 +129,38 @@ def new_signals(dataset_for: Callable[[int], pd.DataFrame], settings: dict,
     return added
 
 
+def _window_return(bars: pd.DataFrame | None, entry, exit_) -> float | None:
+    """Return in % from the open on the entry day to the close on the exit day
+    (or the last close before it, if that fund was shut that day). None if the
+    fund has no bar for the entry day, so we never guess."""
+    if bars is None or bars.empty:
+        return None
+    entry, exit_ = pd.Timestamp(entry), pd.Timestamp(exit_)
+    if entry not in bars.index:
+        return None
+    upto = bars.loc[:exit_]
+    if upto.index[-1] < entry:
+        return None
+    return float((upto["Close"].iloc[-1] / bars.loc[entry, "Open"] - 1) * 100)
+
+
+def benchmark_returns(done: pd.DataFrame, market: pd.DataFrame, settings: dict) -> dict:
+    """XIU and each AI fund, bought and sold on the same days as the models'
+    trades (one return per signal date, in %, no trading costs). Funds without
+    a price file are left out; windows a fund can't cover are None."""
+    wins = done[["signal_date", "entry_date", "exit_date"]].drop_duplicates("signal_date")
+    sources = {"XIU": market}
+    for t in settings.get("trackers", {}):
+        sources[t] = trackers.load(t)
+    out = {}
+    for name, bars in sources.items():
+        if bars is None:
+            continue
+        out[name] = {r.signal_date: _window_return(bars, r.entry_date, r.exit_date)
+                     for r in wins.itertuples()}
+    return out
+
+
 def summary(settings: dict, market: pd.DataFrame) -> dict:
     """Per style: each model's live record, equity curve, and XIU over the
     same window; plus the featured model's latest picks."""
@@ -168,5 +200,23 @@ def summary(settings: dict, market: pd.DataFrame) -> dict:
             if len(window):
                 base = before.iloc[-1] if len(before) else window.iloc[0]
                 entry["xiu_total_pct"] = round(float((window.iloc[-1] / base - 1) * 100), 2)
+            bench = benchmark_returns(done, market, settings)
+            entry["benchmarks"] = {}
+            for bname, rets in bench.items():
+                r = pd.Series(rets).reindex(dates) / 100
+                eq = (1 + r.fillna(0)).cumprod()  # a window the fund can't cover = cash
+                entry["benchmarks"][bname] = {
+                    "total_pct": round(float((eq.iloc[-1] - 1) * 100), 2),
+                    "missing": int(r.isna().sum()),
+                    "equity": [round(float(v), 4) for v in eq]}
+            wins = done.drop_duplicates("signal_date").set_index("signal_date")
+            entry["recent"] = [
+                {"signal": d, "entry": wins.loc[d, "entry_date"], "exit": wins.loc[d, "exit_date"],
+                 "models": {m: round(float(per_date.loc[m][d]) * 100, 3)
+                            for m in per_date.index.get_level_values(0).unique()
+                            if d in per_date.loc[m].index},
+                 "bench": {b: (None if bench[b][d] is None else round(bench[b][d], 3))
+                           for b in bench}}
+                for d in dates[-6:]]
         out[style.name] = entry
     return out

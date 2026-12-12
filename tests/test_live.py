@@ -139,3 +139,51 @@ def test_friday_hn_picks_right_away_and_sunday_hn_waits_for_sunday(live):
     n = len(log)
     paper.new_signals(lambda h: cut[h], dict(s, news_models=["hn", "hn_sun"]), now=mon_open)
     assert len(paper.load_log("weekly-swing")) == n                          # nothing after the open
+
+
+def _scored_log(s, rows):
+    """Write a paper log of finished daily trades: (signal, entry, exit, model, ret)."""
+    paper.PAPER_DIR.mkdir(parents=True, exist_ok=True)
+    df = pd.DataFrame([{"signal_date": sg, "model": m, "ticker": "A.TO", "prob": 0.6, "hold_days": 1,
+                        "entry_date": en, "entry_open": 10.0, "exit_date": ex, "exit_close": 10.0,
+                        "ret_pct": r} for sg, en, ex, m, r in rows], columns=paper.COLUMNS)
+    df.to_csv(paper.log_path("daily"), index=False)
+
+
+def _bars(days, opens, closes):
+    return pd.DataFrame({"Open": opens, "High": 1.0, "Low": 1.0, "Close": closes, "Volume": 1},
+                        index=pd.to_datetime(days))
+
+
+def test_live_summary_puts_the_index_and_ai_funds_on_the_models_own_days(live, monkeypatch):
+    s, ds, last = live
+    s["trackers"] = {"FUNDA": "has every day", "FUNDB": "shut on the second buy day"}
+    _scored_log(s, [("2026-12-09", "2026-12-10", "2026-12-10", "gbm", -2.0),
+                    ("2026-12-10", "2026-12-11", "2026-12-11", "gbm", 1.0)])
+    market = _bars(["2026-12-10", "2026-12-11"], [100, 100], [99, 101])
+    funds = {"FUNDA": _bars(["2026-12-10", "2026-12-11"], [50, 50], [50.5, 49]),
+             "FUNDB": _bars(["2026-12-10"], [20], [21])}
+    monkeypatch.setattr(paper.trackers, "load", lambda t: funds.get(t))
+    d = paper.summary(s, market)["daily"]
+    b = d["benchmarks"]
+    assert [round(v, 3) for v in (b["XIU"]["total_pct"],)] == [round(((0.99) * 1.01 - 1) * 100, 3)]
+    assert b["FUNDA"]["equity"] == [1.01, round(1.01 * 0.98, 4)]
+    assert b["FUNDB"]["missing"] == 1              # shut that day: counted as cash, not guessed
+    assert b["FUNDB"]["equity"] == [1.05, 1.05]
+    last_day = d["recent"][-1]
+    assert last_day["entry"] == "2026-12-11" and last_day["models"] == {"gbm": 1.0}
+    assert last_day["bench"] == {"XIU": 1.0, "FUNDA": -2.0, "FUNDB": None}
+
+
+def test_the_site_renders_the_live_benchmark_table(live, monkeypatch, tmp_path):
+    s, ds, last = live
+    s["trackers"] = {"FUNDA": "x"}
+    _scored_log(s, [("2026-12-10", "2026-12-11", "2026-12-11", "gbm", 1.0)])
+    monkeypatch.setattr(paper.trackers, "load",
+                        lambda t: _bars(["2026-12-11"], [50], [51]))
+    summ = paper.summary(s, _bars(["2026-12-11"], [100], [101]))
+    from stocktracker import site
+    out = site.build(s, summ, out_dir=tmp_path / "site")
+    html = out.read_text()
+    assert "function dayTable" in html and "(same days)" in html
+    assert '"benchmarks"' in html and '"FUNDA"' in html

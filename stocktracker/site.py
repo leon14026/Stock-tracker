@@ -174,6 +174,7 @@ TEMPLATE = r"""<!DOCTYPE html>
         <dt>Win rate</dt><dd>Share of trades that made money after costs.</dd>
         <dt>AUC</dt><dd>Ranking skill. 0.50 is a coin flip; anything steadily above 0.52 on daily stock data is unusual.</dd>
         <dt>Max drawdown</dt><dd>Worst fall from a peak. Could you sit through it with real money?</dd>
+        <dt>(same days)</dt><dd>On the live panel, XIU, AIEQ and ARTI.TO bought and sold at the same times as our paper trades, to compare fairly day by day. No costs are charged to them.</dd>
         <dt>XIU (hold)</dt><dd>Buy the TSX 60 index fund once and do nothing. The bar most active strategies fail to clear.</dd>
         <dt>Costs</dt><dd id="cost-note"></dd>
       </dl></div>
@@ -192,6 +193,8 @@ const COLORS = { gbm: css('--series-1'), rf: css('--series-2'), logreg: css('--s
   kronos: css('--series-6'), chronos: css('--series-8'), hn: css('--series-3'), hn_sun: '#a05195',
   'buy-all': css('--text-faint'), 'XIU (hold)': css('--text-primary') };
 Object.keys(D.trackers || {}).forEach((t, i) => COLORS[`${t} (hold)`] = ['#7a7a7a', '#3d3d3d'][i % 2]);
+COLORS['XIU (same days)'] = css('--text-primary');
+Object.keys(D.trackers || {}).forEach((t, i) => COLORS[`${t} (same days)`] = ['#7a7a7a', '#3d3d3d'][i % 2]);
 const ALL = [...D.models, ...(D.fm || []), ...(D.nm || [])];
 const NM = m => (D.nm || []).includes(m);
 const BENCH = ['buy-all', 'XIU (hold)', ...Object.keys(D.trackers || {}).map(t => `${t} (hold)`)];
@@ -238,8 +241,8 @@ function lineChart(id, dates, series, order) {
   if (charts[id]) charts[id].destroy();
   const ds = order.filter(k => series[k]).map(k => ({
     label: k, data: series[k], borderColor: COLORS[k] || '#999', backgroundColor: COLORS[k] || '#999',
-    borderWidth: k === 'XIU (hold)' || k === D.featured ? 2.5 : 2,
-    borderDash: NM(k) ? [12, 4] : RULE(k) ? [5, 4] : k === 'buy-all' ? [2, 3] : k.endsWith(' (hold)') && k !== 'XIU (hold)' ? [8, 3, 2, 3] : [],
+    borderWidth: k === 'XIU (hold)' || k === 'XIU (same days)' || k === D.featured ? 2.5 : 2,
+    borderDash: NM(k) ? [12, 4] : RULE(k) ? [5, 4] : k === 'buy-all' ? [2, 3] : (k.endsWith(' (hold)') && k !== 'XIU (hold)') || (k.endsWith(' (same days)') && k !== 'XIU (same days)') ? [8, 3, 2, 3] : [],
     spanGaps: false,
     pointRadius: 0, pointHoverRadius: 5, tension: 0 }));
   charts[id] = new Chart(document.getElementById(id), {
@@ -272,6 +275,7 @@ function renderLive() {
   let html = `<div class="panel"><p class="chart-title">Latest picks · ${D.featured} · signal ${s.latest_signal}</p>
     <p class="chart-note">${D.styles[style]}. ${s.open_trades} trades still open. Paper only.</p><div class="picks">${picks}</div></div>`;
   const ms = Object.entries(s.models || {});
+  const bn = Object.keys(s.benchmarks || {});
   if (!ms.length) { el.innerHTML = html + `<div class="empty">Trades are open; results appear once the first ones close.</div>`; return; }
   const rows = ms.map(([m, r]) => ({ model: m, ...r })).sort((a, b) => b.avg_net_pct - a.avg_net_pct);
   const best = rows.filter(r => D.ml.includes(r.model)).sort((a, b) => b.total_pct - a.total_pct)[0];
@@ -282,11 +286,27 @@ function renderLive() {
     ${rows.map(r => `<tr><td>${name(r.model, r.coverage)}</td><td>${r.trades}</td>
       <td>${(r.win_rate * 100).toFixed(1)}%</td><td class="${cls(r.avg_net_pct)}">${pct(r.avg_net_pct, 3)}</td><td class="${cls(r.total_pct)}">${pct(r.total_pct)}</td></tr>`).join('')}
     <tr class="base"><td>XIU (hold)</td><td>–</td><td>–</td><td>–</td><td class="${cls(s.xiu_total_pct)}">${pct(s.xiu_total_pct)}</td></tr>
+    ${bn.map(b => `<tr class="base"><td>${b} (same days)</td><td>–</td><td>–</td><td>–</td><td class="${cls(s.benchmarks[b].total_pct)}">${pct(s.benchmarks[b].total_pct)}</td></tr>`).join('')}
     </tbody></table></div>`;
+  html += dayTable(s, rows, bn);
+  html += `<p class="chart-note">"Same days" lines buy and sell the index or AI fund at the same times as the models' trades: the open on the buy day, the close on the sell day, no costs. A fund that was shut on a buy day sits in cash for that trade.</p>`;
   if (rows[0].trades < 100) html += `<p class="warn">Under 100 finished trades per strategy: far too few to separate skill from luck.</p>`;
   el.innerHTML = html;
   const series = Object.fromEntries(ms.map(([m, r]) => [m, r.equity]));
-  lineChart('c-live', s.dates, series, ALL);
+  bn.forEach(b => series[`${b} (same days)`] = s.benchmarks[b].equity);
+  lineChart('c-live', s.dates, series, [...ALL, ...bn.map(b => `${b} (same days)`)]);
+}
+
+function dayTable(s, rows, bn) {
+  const days = s.recent || [];
+  if (!days.length) return '';
+  const cell = v => v == null ? '<td>–</td>' : `<td class="${cls(v)}">${pct(v, 2)}</td>`;
+  const head = days.map(d => `<th>${d.entry.slice(5)}</th>`).join('');
+  const body = rows.map(r => `<tr><td>${name(r.model, r.coverage)}</td>${days.map(d => cell(d.models[r.model] ?? null)).join('')}</tr>`).join('');
+  const base = bn.map(b => `<tr class="base"><td>${b} (same days)</td>${days.map(d => cell(d.bench[b] ?? null)).join('')}</tr>`).join('');
+  return `<div class="panel scroll"><p class="chart-title">Day by day</p>
+    <p class="chart-note">Average result per trade, by the day the trades were bought (month-day). ${style === 'daily' ? 'Each was sold the same day.' : 'Each was sold at the close of the last day of its hold.'}</p>
+    <table><thead><tr><th>Strategy</th>${head}</tr></thead><tbody>${body}${base}</tbody></table></div>`;
 }
 
 function boardHTML(res, id, label) {
