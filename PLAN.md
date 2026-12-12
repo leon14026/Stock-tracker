@@ -304,7 +304,7 @@ Weekly-swing totals over 259 weeks; buy-all is +137.7%.
   points, rf 15, logreg 9. At 1e-6: gbm 89, rf 39, logreg 15. Re-adjustment-style
   steps at 1e-4: gbm 45, rf 10, logreg 5. Positions capped at 1/5 behave the same
   way, so the equal-weight-among-passers rule is not the cause.
-- Across all 15 non-identical variants: gbm total mean +189% (sd 37), rf +162%
+- Across the reference and all non-identical variants (15 runs; logreg 11, it has no seeds): gbm total mean +189% (sd 37), rf +162%
   (sd 20), logreg +171% (sd 13); average net per trade gbm 0.436% (sd 0.052), rf
   0.397% (sd 0.030), logreg 0.415% (sd 0.018) against buy-all 0.348%. Four of the
   gbm variants and one of the rf variants fall below buy-all.
