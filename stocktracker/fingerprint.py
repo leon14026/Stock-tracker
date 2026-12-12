@@ -3,7 +3,8 @@
 Two runs of the same code on the same data should give identical numbers. When
 they don't, these tell us where the difference starts: the price data, the
 features built from it, or a model's predictions. A hash is a short code that
-changes completely if any input value changes at all.
+changes completely if any input value changes at all. Compare the fingerprints
+in reports/leaderboard.json from two runs to see where they first differ.
 """
 
 from __future__ import annotations
