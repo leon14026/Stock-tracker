@@ -203,6 +203,20 @@ listing.) Market Call now writes to `data/market_call/`. Every earlier
 leaderboard and ECHO number came from that truncated history, so they will be
 recomputed on the corrected, frozen data with the same rules.
 
+**What the first corrected run showed (live prices, before the freeze).** Coverage
+passed: 47 stocks plus XIU, 2009 market days from 2018-12-11, no holes, every
+stock 1749 rows before the holdout (BAM.TO 752). The audit found no wrong-day
+labels in about 81,000 per holding period, no embargo violations in any of the 20
+folds (the embargo is exactly tight: the latest training trade exits on the
+first test day), and no labelled trade exiting in the holdout; without the
+embargo 3,728 five-day training rows would have leaked. It also found that 45 of
+258 weekly-swing signal pairs (17.4%) overlap by one or two days: any week with
+a market holiday stretches the 5-trading-day hold into the next Monday, when the
+next batch is bought. The backtest and the paper log both do this. It is
+recorded, not fixed here; fixing it would change every weekly-swing label.
+The Market Call and research downloads of the same stock agreed to within 4e-7
+(relative), which is the size of Yahoo's drift between downloads.
+
 **Finding 2, price drift (handled by the freeze).** Yahoo re-computes adjusted
 prices on every download and the last digits change. Frozen prices stop that for
 research. Live paper trading keeps using fresh prices.

@@ -148,13 +148,17 @@ def weekly_overlaps(calendar: pd.DatetimeIndex, test_dates: pd.DatetimeIndex, ho
         else:
             idle.append(int(calendar.searchsorted(e2) - calendar.searchsorted(x1) - 1))
     not_friday = [str(s.date()) for s in sig if s.dayofweek != 4]
-    week_end_ok = all(s == calendar[(calendar.to_period("W-FRI") == s.to_period("W-FRI"))].max()
-                      for s in sig)
+    week_last = {s: calendar[calendar.to_period("W-FRI") == s.to_period("W-FRI")].max() for s in sig}
+    # The final test week can be cut short where development data stops (the last days are
+    # unlabelled because their trades finish inside the holdout); that is not a mistake.
+    cut = [s for s in sig if s != week_last[s] and s == test_dates[-1]]
+    week_end_ok = all(s == week_last[s] for s in sig if s not in cut)
     return {"hold_days": hold, "signal_dates": len(sig), "overlapping_pairs": len(overlaps),
             "share_of_weeks_overlapping": round(len(overlaps) / max(len(legs) - 1, 1), 4),
             "idle_trading_days_between_trades": {str(k): int(v) for k, v in
                                                  pd.Series(idle).value_counts().sort_index().items()} if idle else {},
             "non_friday_signal_dates": not_friday, "signal_dates_are_last_trading_day_of_week": bool(week_end_ok),
+            "final_week_cut_short_by_holdout": [str(x.date()) for x in cut],
             "overlaps": overlaps}
 
 

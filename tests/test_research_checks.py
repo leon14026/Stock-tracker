@@ -250,6 +250,12 @@ def test_weekly_overlap_appears_in_weeks_with_a_market_holiday():
     assert f["overlapping_pairs"] == 1 and f["overlaps"][0]["signal_dates"] == ["2025-02-07", "2025-02-13"]
     assert f["overlaps"][0]["first_exit"] == f["overlaps"][0]["second_entry"] == "2025-02-17"
     assert audit.weekly_overlaps(holiday, holiday[holiday >= "2025-01-10"], 1)["overlapping_pairs"] == 0
+    # the last test week may stop on a Thursday where the dev data ends: noted, not an error
+    cut = audit.weekly_overlaps(cal, cal[(cal >= "2025-01-10") & (cal <= "2025-03-20")], 1)
+    assert cut["final_week_cut_short_by_holdout"] == ["2025-03-20"] and cut["signal_dates_are_last_trading_day_of_week"]
+    # a mid-sample signal on a non-final day of its week is still caught
+    odd = pd.DatetimeIndex([d for d in cal if d != pd.Timestamp("2025-02-14")])      # test dates miss a Friday...
+    assert not audit.weekly_overlaps(cal, odd[odd >= "2025-01-10"], 1)["signal_dates_are_last_trading_day_of_week"]
 
 
 def _git(cwd, *args, when=None):
