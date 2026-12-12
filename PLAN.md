@@ -335,6 +335,19 @@ prices are rescaled whenever a later dividend is paid, so frozen pre-holdout
 prices and holdout prices downloaded later sit on slightly different bases at the
 seam (returns across that one day would be off by about a dividend yield).
 
+## Funded replay (separate from the saved leaderboard)
+
+The leaderboard and the ECHO report still compound every weekly signal as its
+own pile of money, including the weeks whose baskets overlap. Those files stay
+as the historical comparison. `stocktracker/replay.py` answers a different
+question: one account, cash that cannot be spent twice, and XIU bought at the
+first real entry open and sold at the last real exit close.
+
+A signal is skipped when its entry is on or before the previous basket's
+planned exit, because that day's close cannot pay for that morning's open.
+Unfilled slots stay in cash. The locked holdout is refused. Nothing here
+changes paper-trading defaults or runs `final-test`.
+
 ## Rest of the tracker
 
 - Weekly paper picks start after each Friday close. Watch the first few.
