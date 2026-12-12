@@ -86,12 +86,17 @@ def fetch(tickers: list[str], years: int = 8) -> list[str]:
     return failed
 
 
+def market_call_path(ticker: str) -> Path:
+    """Short Market Call downloads must never replace research history."""
+    return DATA_DIR / "market_call" / _cache_path(ticker).name
+
+
 def fetch_batch(tickers: list[str], years: int = 2) -> list[str]:
     """Download many tickers in one request (used for Market Call picks).
     Returns tickers with no data."""
     import yfinance as yf
 
-    DATA_DIR.mkdir(exist_ok=True)
+    (DATA_DIR / "market_call").mkdir(parents=True, exist_ok=True)
     if not tickers:
         return []
     raw = yf.download(tickers, period=f"{years}y", interval="1d", auto_adjust=True,
@@ -108,7 +113,7 @@ def fetch_batch(tickers: list[str], years: int = 2) -> list[str]:
             continue
         df.index = pd.to_datetime(df.index).tz_localize(None)
         df.index.name = "Date"
-        drop_unfinished_day(df).to_csv(_cache_path(t))
+        drop_unfinished_day(df).to_csv(market_call_path(t))
     return missing
 
 
