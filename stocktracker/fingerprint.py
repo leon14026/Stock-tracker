@@ -44,3 +44,19 @@ def env() -> dict:
         except Exception:
             out[mod] = None
     return out
+
+
+def tickers(bars: dict, market: pd.DataFrame, before: pd.Timestamp) -> dict:
+    """Per stock, over the dates before the locked holdout: how many rows, and
+    hashes of the prices at different roundings. If the cent-rounded closes
+    agree but the 6-decimal ones don't, only adjustment arithmetic moved; if
+    the cent-rounded ones differ, Yahoo changed a price. `ret8` hashes daily
+    returns (unaffected by a uniform rescale); `vol` hashes volumes."""
+    out = {}
+    for t, df in {"XIU.TO": market, **bars}.items():
+        d = df[df.index < before]
+        out[t] = {"rows": int(len(d)), "first": str(d.index[0].date()), "last": str(d.index[-1].date()),
+                  "close2": frame(d[["Close"]], 2), "close6": frame(d[["Close"]], 6),
+                  "ohlc6": frame(d[["Open", "High", "Low", "Close"]], 6),
+                  "ret8": frame(d[["Close"]].pct_change(), 8), "vol": frame(d[["Volume"]])}
+    return out

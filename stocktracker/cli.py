@@ -24,7 +24,7 @@ import argparse
 
 import pandas as pd
 
-from . import backtest, data, echo, evaluate, features, foundation, gdelt, marketcall, model, news, paper, site, synthetic
+from . import backtest, data, echo, evaluate, features, fingerprint, foundation, gdelt, marketcall, model, news, paper, site, synthetic
 from . import config as cfg
 
 DISCLAIMER = ("Educational paper-trading output, not financial advice. "
@@ -75,6 +75,7 @@ def cmd_compare(a, proj=None):
     proj = proj or Project(s)
     print(f"Dev period only (before the locked holdout, {s['holdout_start'].date()}).")
     result = evaluate.leaderboard(proj.dev, proj.market, s, step_days=a.step_days)
+    result["fingerprint"]["tickers"] = fingerprint.tickers(proj.bars, proj.market, s["holdout_start"])
     evaluate.print_table(result)
     path = evaluate.save(result, "leaderboard.json")
     print(f"\nSaved {path.relative_to(cfg.ROOT)}. A model is only interesting if its "
