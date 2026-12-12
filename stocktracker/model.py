@@ -70,9 +70,12 @@ def walk_forward(data: pd.DataFrame, min_train_days: int = 500, step_days: int =
         block_end = dates[min(start + step_days, len(dates)) - 1]
         train = labelled[d < dates[start - (hold_days - 1)]]
         test = labelled[(d >= block_start) & (d <= block_end)]
-        m = models.make(model_name, hold_days=hold_days).fit(train[FEATURES], train[TARGET])
+        m = models.make(model_name, hold_days=hold_days)
+        cols = getattr(m, "features", FEATURES)          # ECHO models name their own inputs
+        y = train[TARGET_RET] if getattr(m, "target", "label") == "return" else train[TARGET]
+        m.fit(train[cols], y)
         pred = test[[TARGET, TARGET_RET]].copy()
-        pred["prob"] = m.predict_proba(test[FEATURES])[:, 1]
+        pred["prob"] = m.predict_proba(test[cols])[:, 1]
         out.append(pred)
     return pd.concat(out)
 

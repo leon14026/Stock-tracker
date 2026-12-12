@@ -41,6 +41,7 @@ def build(settings: dict, paper_summary: dict, out_dir: Path = SITE_DIR) -> Path
         "styles": {k: v.describe() for k, v in settings["styles"].items()},
         "leaderboard": _read("leaderboard.json"),
         "final": _read("final_test.json"),
+        "echo": _read("echo_experiment.json"),
         "paper": paper_summary,
         "repo": REPO_URL,
     }
@@ -152,6 +153,15 @@ TEMPLATE = r"""<!DOCTYPE html>
       with our own word list, and adds that to our best model. The real question is whether it beats the
       same model run without news, on the very same days.</p>
     <div id="hn-body"></div>
+  </section>
+
+  <section id="echo">
+    <h2>ECHO experiment: do peers or a better target help?</h2>
+    <p class="sub">Two ideas tested against the plain gbm, with the rules written down before any result.
+      One: predict how big a trade's return will be, or where it ranks that day, instead of just yes or no.
+      Two: tell the model how the stock's industry peers (other banks, other gold miners) moved.
+      Research only: none of these models trades live unless a comparison passes.</p>
+    <div id="echo-body"></div>
   </section>
 
   <section id="final">
@@ -450,9 +460,45 @@ function renderHN() {
   el.innerHTML = html;
 }
 
+function renderEcho() {
+  const el = document.getElementById('echo-body');
+  const e = D.echo, st = e && e.styles[style];
+  if (!st) { el.innerHTML = `<div class="empty">The first ECHO result appears after the next Friday run.</div>`; return; }
+  const per = style === 'daily' ? 'day' : 'week';
+  const chip = t => `<span class="chip">${t}</span>`;
+  const label = { pass: 'PASS', worse: 'WORSE', "can't tell": "can't tell", exploratory: 'exploratory' };
+  let html = `<div class="meta" style="margin-bottom:12px">${chip(st.primary ? 'Main test' : 'Exploratory only')}${chip(`${st.start} to ${st.end}`)}${chip(`${e.ci_level_pct}% intervals`)}</div>`;
+  html += `<div class="panel scroll"><p class="chart-title">The four comparisons, decided in advance</p>
+    <p class="chart-note">Average difference in net return per ${per}, with a bootstrap interval (resampled in ${e.block_periods}-${per} blocks, widened because there are four comparisons). PASS needs the whole interval above zero and a positive difference in both halves of the period. Only weekly-swing gets a verdict; "can't tell" is the expected answer for small gaps.</p>
+    <table><thead><tr><th>Question</th><th>Gap per ${per}</th><th>Interval</th><th>1st / 2nd half</th><th>Verdict</th></tr></thead><tbody>
+    ${st.comparisons.map(c => `<tr><td>${c.question}<span class="desc">${c.a} minus ${c.b}</span></td>
+      <td class="${cls(c.mean_diff_pct)}">${pct(c.mean_diff_pct, 3)}</td>
+      <td>${pct(c.ci_lo_pct, 3)} to ${pct(c.ci_hi_pct, 3)}</td>
+      <td>${pct(c.first_half_pct, 3)} / ${pct(c.second_half_pct, 3)}</td>
+      <td><b>${label[c.verdict] || c.verdict}</b></td></tr>`).join('')}</tbody></table></div>`;
+  const row = (m, r, extra) => `<tr><td>${name(m)}</td>${extra || ''}<td class="${cls(r.mean_period_pct)}">${pct(r.mean_period_pct, 3)}</td>
+    <td class="${cls(r.total_pct)}">${pct(r.total_pct, 1)}</td><td>${r.sharpe == null ? '–' : r.sharpe.toFixed(2)}</td>
+    <td>${pct(r.max_dd_pct, 1)}</td><td>${r.turnover == null ? '–' : (r.turnover * 100).toFixed(0) + '%'}</td></tr>`;
+  html += `<div class="panel scroll"><p class="chart-title">Stock-picking test: always the top picks, equal money, never skips</p>
+    <p class="chart-note">Isolates how well each model chooses. Average net return per ${per}; turnover is the share of the picks replaced each ${per}.</p>
+    <table><thead><tr><th>Model</th><th>Per ${per}</th><th>Total</th><th>Sharpe</th><th>Worst fall</th><th>Turnover</th></tr></thead><tbody>
+    ${Object.entries(st.selection).map(([m, r]) => row(m, r)).join('')}
+    <tr class="base"><td>Buy every stock, same ${per}s</td><td class="${cls(st.buy_all.mean_period_pct)}">${pct(st.buy_all.mean_period_pct, 3)}</td><td>${pct(st.buy_all.total_pct, 1)}</td><td>–</td><td>–</td><td>–</td></tr>
+    </tbody></table></div>`;
+  const tr = Object.entries(st.trading || {});
+  if (tr.length) {
+    html += `<div class="panel scroll"><p class="chart-title">Trading test: may skip, 20% cap, the rest stays cash</p>
+      <p class="chart-note">A model trades only when it clears its bar (gbm: 0.5 chance of beating costs; return models: predicted return above the ${D.cost_pct.toFixed(2)}% cost). Rank models have no natural bar.</p>
+      <table><thead><tr><th>Model</th><th>Bar</th><th>Per ${per}</th><th>Total</th><th>Sharpe</th><th>Worst fall</th><th>Turnover</th></tr></thead><tbody>
+      ${tr.map(([m, r]) => row(m, r, `<td>${r.bar}</td>`)).join('')}</tbody></table></div>`;
+  }
+  html += `<p class="warn">About ${(Object.values(st.selection)[0] || {}).periods || '?'} test ${per}s: small gaps can't be told apart from luck. The locked holdout is untouched.</p>`;
+  el.innerHTML = html;
+}
+
 function render() {
   document.querySelectorAll('.tab').forEach(b => b.setAttribute('aria-selected', b.textContent === style));
-  renderLive(); renderBoard(); renderHN(); renderFinal(); renderPros();
+  renderLive(); renderBoard(); renderHN(); renderEcho(); renderFinal(); renderPros();
 }
 
 meta(); tabs(); render();

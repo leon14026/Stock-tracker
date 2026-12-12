@@ -72,9 +72,13 @@ from stocktracker import models, paper
 @pytest.mark.parametrize("name", list(models.DESCRIPTIONS))
 def test_every_model_runs(name):
     bars, mkt = synthetic.make_bars(n_tickers=6, n_days=400, seed=3)
-    ds = features.build_dataset(bars, mkt)
+    peers = {t: "A" if i < 3 else "B" for i, t in enumerate(bars)}
+    ds = features.build_dataset(bars, mkt, peers=peers)
     preds = model.walk_forward(ds, min_train_days=250, step_days=63, model_name=name)
-    assert preds["prob"].between(0, 1).all()
+    if name in models.ECHO_MODELS:        # scores are predicted returns or ranks, not probabilities
+        assert np.isfinite(preds["prob"]).all() and preds["prob"].nunique() > 10
+    else:
+        assert preds["prob"].between(0, 1).all()
 
 
 def test_holdout_is_cut_cleanly():

@@ -2,6 +2,7 @@
 
     python -m stocktracker fetch          download / refresh TSX data
     python -m stocktracker compare        every model x every style, dev period only
+    python -m stocktracker echo           ECHO experiment (peer features, return/rank targets)
     python -m stocktracker backtest       one model + one style in detail
     python -m stocktracker watchlist      what a model would pick right now
     python -m stocktracker paper-run      update paper trades + log today's picks
@@ -23,7 +24,7 @@ import argparse
 
 import pandas as pd
 
-from . import backtest, data, evaluate, features, foundation, gdelt, marketcall, model, news, paper, site, synthetic
+from . import backtest, data, echo, evaluate, features, foundation, gdelt, marketcall, model, news, paper, site, synthetic
 from . import config as cfg
 
 DISCLAIMER = ("Educational paper-trading output, not financial advice. "
@@ -44,7 +45,8 @@ class Project:
     def dataset(self, hold: int) -> pd.DataFrame:
         if hold not in self._ds:
             self._ds[hold] = features.build_dataset(self.bars, self.market,
-                                                    cost=self.settings["cost"], hold_days=hold)
+                                                    cost=self.settings["cost"], hold_days=hold,
+                                                    peers=features.load_peers())
         return self._ds[hold]
 
     def dev(self, hold: int) -> pd.DataFrame:
@@ -77,6 +79,17 @@ def cmd_compare(a, proj=None):
     path = evaluate.save(result, "leaderboard.json")
     print(f"\nSaved {path.relative_to(cfg.ROOT)}. A model is only interesting if its "
           "edge_vs_buy_all is positive AND it beats 'random'.")
+
+
+def cmd_echo(a, proj=None):
+    """The ECHO experiment (rules in PLAN.md). Development period only."""
+    s = cfg.load()
+    proj = proj or Project(s)
+    print(f"ECHO experiment, dev period only (before the locked holdout, {s['holdout_start'].date()}).")
+    result = echo.run(proj.dev, s, step_days=a.step_days)
+    echo.print_table(result)
+    path = evaluate.save(result, "echo_experiment.json")
+    print(f"\nSaved {path.relative_to(cfg.ROOT)}. Only weekly-swing gets a verdict; the rest is exploratory.")
 
 
 def cmd_backtest(a):
@@ -252,6 +265,10 @@ def main(argv=None):
     c = sub.add_parser("compare")
     c.add_argument("--step-days", type=int, default=None, help="retrain every N days")
     c.set_defaults(fn=cmd_compare)
+
+    e = sub.add_parser("echo", help="ECHO experiment: return/rank targets and peer features vs gbm")
+    e.add_argument("--step-days", type=int, default=None, help="retrain every N days")
+    e.set_defaults(fn=cmd_echo)
 
     b = sub.add_parser("backtest")
     b.add_argument("--style", default="weekly-swing")

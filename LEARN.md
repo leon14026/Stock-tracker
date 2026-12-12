@@ -290,3 +290,17 @@ New terms get added here when they first come up.
 - **GDELT**: a free archive of news articles from around the world, published as daily files.
 - **Cron**: a schedule written in a compact format (`30 22 * * 1-5` means 22:30 UTC, Monday to Friday).
 - **Idempotent**: safe to run twice. Our paper-trading step is: picks already logged are never changed.
+
+**The ECHO experiment (peers and better targets)**
+- **Classification vs regression**: classification predicts a category (will this trade beat its cost, yes or no); regression predicts a number (what will the return be). A regression keeps how big the win or loss is; yes/no throws that away.
+- **Rank target**: predicting where a stock's return will sit among that day's stocks (0 = worst, 1 = best), instead of the return itself. Only the order inside a day matters when you pick the top 5.
+- **Clipping (winsorizing)**: pulling the most extreme training values in to a limit (here the 1st and 99th percentile) so a few wild days don't dominate.
+- **Peers**: the other stocks in the same industry group (other banks, other gold miners). Our groups are labelled by hand in `config/sectors.csv`.
+- **Lag**: a value from an earlier day. "Peer return 2 days ago" is a lag. Giving the model several lags lets it learn how long peers take to pass a move on (a distributed-lag model).
+- **Learning to rank (LTR)**: training a model to put the best items at the top of a list, the way a search engine orders results. With equal weights the order inside our top 5 doesn't matter, so we start without it.
+- **Selection track vs trading track**: selection = always take the top 5, equal money, never skip (tests picking). Trading = may skip a week and keep a 20% cap per stock (tests market timing). Keeping them apart shows which one helped.
+- **Control**: the unchanged version you compare a new idea against (`gbm`). Without it you can't tell what caused a gain.
+- **Bootstrap**: resampling your own results many times to see how much the average could move by luck alone. A moving-block bootstrap resamples runs of weeks, because good weeks come in clumps.
+- **Confidence interval**: the range the true average plausibly sits in. If the whole range is above zero, the gain probably isn't luck.
+- **Multiple comparisons (Bonferroni)**: the more things you test, the likelier one looks good by pure chance. Bonferroni widens each interval to pay for the number of tests (4 comparisons: 98.75% instead of 95%).
+- **Pre-registration**: writing the test and the pass/fail rule down before seeing results, so you can't pick the story afterwards.

@@ -41,11 +41,15 @@ def _stats(period: pd.Series, trades: pd.Series, cost: float, per_year: int) -> 
     }
 
 
-def run(preds: pd.DataFrame, top_n: int = 3, min_prob: float = 0.5,
-        cost: float = 0.001, weekly: bool = False) -> tuple[dict, dict, pd.DataFrame]:
+def run(preds: pd.DataFrame, top_n: int = 3, min_prob: float | None = 0.5,
+        cost: float = 0.001, weekly: bool = False,
+        cap: bool = False) -> tuple[dict, dict, pd.DataFrame]:
     """Returns (model_stats, baseline_stats, per_period_returns_table).
 
     cost is charged per round trip (buy + sell) on every position.
+    min_prob=None: no bar, always take the top N (the ECHO "selection" test).
+    cap=True: every position is at most 1/top_n of the money, so a short list
+    leaves the rest in cash instead of piling into fewer stocks.
     """
     p = preds.dropna(subset=[TARGET_RET])
     dates = p.index.get_level_values("Date")
@@ -57,9 +61,10 @@ def run(preds: pd.DataFrame, top_n: int = 3, min_prob: float = 0.5,
     for date, day in p.groupby(level="Date"):
         base_ret[date] = day[TARGET_RET].mean() - cost
         base_trades.append(day[TARGET_RET])
-        top = day[day["prob"] >= min_prob].nlargest(top_n, "prob")
+        top = (day if min_prob is None else day[day["prob"] >= min_prob]).nlargest(top_n, "prob")
         if len(top):
-            model_ret[date] = top[TARGET_RET].mean() - cost
+            weight = 1 / top_n if cap else 1 / len(top)
+            model_ret[date] = (top[TARGET_RET] - cost).sum() * weight
             picked.append(top[TARGET_RET])
         else:
             model_ret[date] = 0.0  # sit in cash

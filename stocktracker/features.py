@@ -30,6 +30,14 @@ FEATURES = [
     "rank_ret_1d", "rank_ret_5d", "rank_vol_ratio_20", "rank_rsi_14",
 ]
 
+# Peer features (the ECHO experiment): how the OTHER stocks in the same industry
+# group moved, today and on earlier days. A stock that lags its peers may still
+# be catching up. See config/sectors.csv for the groups.
+PEER_FEATURES = [
+    "peer_ret_1d", "peer_ret_lag1", "peer_ret_lag2_3", "peer_ret_lag4_5",
+    "peer_ret_5d", "peer_gap_1d", "peer_gap_5d", "peer_agree", "peer_vol_surprise",
+]
+
 TARGET_RET = "trade_ret"     # next open -> close hold_days later
 TARGET = "target_up"         # 1 if that return beats our trading cost
 
@@ -92,8 +100,59 @@ def stock_features(df: pd.DataFrame, market: pd.DataFrame, hold_days: int = 1) -
     return out
 
 
+def load_peers(path=None) -> dict[str, str]:
+    """ticker -> industry group, from config/sectors.csv (lines starting with # are notes)."""
+    from .config import ROOT
+    path = path or ROOT / "config" / "sectors.csv"
+    if not path.exists():
+        return {}
+    df = pd.read_csv(path, comment="#")
+    return dict(zip(df["ticker"], df["group"]))
+
+
+def _peer_mean(wide: pd.DataFrame, groups: dict[str, str]) -> pd.DataFrame:
+    """For every stock and date: the average of the OTHER stocks in its group
+    (never itself). NaN if it has no peers that day."""
+    out = pd.DataFrame(np.nan, index=wide.index, columns=wide.columns)
+    for g in sorted(set(groups.values())):
+        cols = [t for t in wide.columns if groups.get(t) == g]
+        if len(cols) < 2:
+            continue
+        sub = wide[cols]
+        total, count = sub.sum(axis=1), sub.notna().sum(axis=1)
+        for t in cols:
+            n = count - sub[t].notna().astype(int)
+            out[t] = (total - sub[t].fillna(0)) / n.where(n > 0)
+    return out
+
+
+def peer_features(data: pd.DataFrame, groups: dict[str, str]) -> pd.DataFrame:
+    """The PEER_FEATURES for a (Date, ticker) table that has ret_1d, ret_5d and
+    vol_ratio_20. Every value for date t uses only dates t and earlier."""
+    wide = lambda col: data[col].unstack("ticker")
+    r1, r5 = wide("ret_1d"), wide("ret_5d")
+    up = (r1 > 0).astype(float).where(r1.notna())
+    p1 = _peer_mean(r1, groups)
+    p5 = _peer_mean(r5, groups)
+    cols = {
+        "peer_ret_1d": p1,
+        "peer_ret_lag1": p1.shift(1),
+        "peer_ret_lag2_3": p1.shift(2).rolling(2).mean(),
+        "peer_ret_lag4_5": p1.shift(4).rolling(2).mean(),
+        "peer_ret_5d": p5,
+        "peer_gap_1d": r1 - p1,
+        "peer_gap_5d": r5 - p5,
+        "peer_agree": _peer_mean(up, groups),
+        "peer_vol_surprise": _peer_mean(wide("vol_ratio_20"), groups),
+    }
+    out = pd.concat({k: v.stack(future_stack=True) for k, v in cols.items()}, axis=1)
+    out.index = out.index.set_names(["Date", "ticker"])
+    return out.reindex(data.index)[PEER_FEATURES]
+
+
 def build_dataset(bars: dict[str, pd.DataFrame], market: pd.DataFrame,
-                  cost: float = 0.001, hold_days: int = 1) -> pd.DataFrame:
+                  cost: float = 0.001, hold_days: int = 1,
+                  peers: dict[str, str] | None = None) -> pd.DataFrame:
     """Stack every ticker into one long table indexed by (Date, ticker).
 
     cost: round-trip trading cost as a fraction (0.001 = 0.10%). A trade only
@@ -109,6 +168,9 @@ def build_dataset(bars: dict[str, pd.DataFrame], market: pd.DataFrame,
 
     for col in ("ret_1d", "ret_5d", "vol_ratio_20", "rsi_14"):
         data[f"rank_{col}"] = data.groupby(level="Date")[col].rank(pct=True)
+
+    if peers:
+        data = data.join(peer_features(data, peers))
 
     data = data.replace([np.inf, -np.inf], np.nan)
     data[TARGET] = (data[TARGET_RET] > cost).astype(float)

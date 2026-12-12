@@ -106,6 +106,22 @@ jobs:
             echo "Leaderboard is rebuilt on Fridays; skipping."
           fi
 
+      # Same days as the leaderboard. Research only (rules in PLAN.md); a failure here
+      # must never stop the daily paper trading, so it can't fail the run.
+      - name: ECHO experiment (Fridays, code changes, first run, or on request)
+        continue-on-error: true
+        timeout-minutes: 30
+        env:
+          EVENT: ${{ github.event_name }}
+          REBUILD: ${{ inputs.rebuild_leaderboard }}
+        run: |
+          if [ "$EVENT" = "push" ] || [ "$REBUILD" = "true" ] || \
+             [ ! -f reports/echo_experiment.json ] || [ "$(date -u +%u)" = "5" ]; then
+            python -m stocktracker echo
+          else
+            echo "ECHO is rebuilt on Fridays; skipping."
+          fi
+
       - name: Build site
         run: python -m stocktracker build-site
 

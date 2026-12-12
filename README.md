@@ -55,6 +55,7 @@ Each under three trading styles (`config/settings.json`):
 - **Embargo.** Multi-day trades that haven't finished yet are kept out of training.
 - **Costs on every trade.** 0.10% round trip by default.
 - **Locked holdout.** Everything from **2025-12-01** is hidden from tuning and tested exactly once (`final-test`).
+- **ECHO experiment.** Does predicting a trade's return (or rank) instead of yes/no help, and do industry-peer features help? Four comparisons against the plain `gbm`, rules fixed in `PLAN.md` before any result; run with `python -m stocktracker echo`. Research only: no live trading unless one passes.
 - **Live paper trading.** Every model's picks are logged before the next open and scored afterwards, in `paper/<style>.csv`. The site shows each day's result next to XIU and the AI funds (AIEQ, ARTI.TO) bought and sold at the same times ("same days", no costs).
 - **Sanity tests.** On pure random data nothing wins; on data with a planted pattern the models find it.
 

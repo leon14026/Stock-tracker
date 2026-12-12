@@ -78,6 +78,98 @@ after a few months of both live and in the backtest.
   2025-06-14 through 2025-07-01. The ticker is GIB-A.TO (CGI Inc / CGI),
   not CGI.TO. Slugs are often a real headline and sometimes just a roundup title.
 
+## ECHO experiment: does peer information, or a better target, help?
+
+Written 2026-12-11, BEFORE any result was looked at. The rules below are the
+test. Changing them after seeing numbers is not allowed; a new idea gets a new
+section and a new set of rules.
+
+Origin: a proposal (ECHO, "Equity Correlation & Hierarchical Opportunity
+Network") reviewed by two AIs and trimmed by us. The full graph neural network
+and mixture of experts are shelved: 47 stocks and about 2,000 trading days
+(about 260 weekly test dates after the first 500 training days) is far too little to train them, and the
+stock-days are not independent (energy stocks move together).
+
+Two questions, from two blind spots in the current models:
+1. Our models predict yes/no ("will this trade beat its 0.10% cost?") and rank
+   by that probability. That throws away how BIG the win or loss is.
+2. Our features compare a stock with the whole market, never with its own
+   industry peers (other banks, other gold miners).
+
+The five models (same settings, same walk-forward, same embargo):
+
+| Model | Predicts | Features |
+|---|---|---|
+| `gbm` (control, already live) | yes/no, will it beat cost | the existing 23 |
+| `gbm_r` | the trade's return | the existing 23 |
+| `gbm_rank` | the trade return's rank among that day's stocks (0 to 1) | the existing 23 |
+| `gbm_r_peer` | the trade's return | 23 + 9 peer features |
+| `gbm_rank_peer` | the rank | 23 + 9 peer features |
+
+All five are the same gradient-boosted trees with the same regularisation.
+`gbm_r` clips the training returns at their 1st and 99th percentiles so a few
+extreme days don't dominate. Learning-to-rank (LambdaMART) is NOT included: with
+equal weights the order inside the top 5 is irrelevant, so the right score is
+the average return of the five picks. It joins only if rank regression helps.
+
+Peers: static, hand-labelled groups in `config/sectors.csv` (11 groups). Peer
+features use only data up to that day's close:
+`peer_ret_1d`, `peer_ret_lag1`, `peer_ret_lag2_3`, `peer_ret_lag4_5` (peers'
+daily return today, 1 day ago, 2-3 days ago, 4-5 days ago; the model learns
+which delays matter), `peer_ret_5d`, `peer_gap_1d` and `peer_gap_5d` (the
+stock's return minus its peers', the part of the move not yet "caught up"),
+`peer_agree` (share of peers up today) and `peer_vol_surprise` (peers' volume
+vs normal).
+
+Two separate tracks, because "pick better" and "trade smarter" are different:
+- **Selection track (the main test).** Every model picks exactly 5 stocks every
+  week, equally weighted (20% each), never skips. Isolates stock selection.
+- **Trading track (secondary).** Models may skip a week when nothing clears a
+  bar set in advance (`gbm`: probability at least 0.5; return models: predicted
+  return above the 0.10% cost). Each position is capped at 20%, unused money
+  stays in cash. Rank models have no natural bar, so they sit this track out.
+  The existing backtest (a short list means bigger positions) stays as is for
+  the main leaderboard.
+
+Primary test: **weekly-swing** (Friday signal, buy Monday open, sell the next
+Friday close), selection track, development period only.
+- Primary metric: mean weekly net portfolio return (after the 0.10% cost).
+- Secondary: Sharpe ratio, maximum drawdown, turnover (share of the five picks
+  replaced each week), cumulative return.
+- Exploratory only (no pass/fail): the daily and weekly-1day styles.
+
+Four comparisons, decided in advance:
+1. `gbm_r` vs `gbm`: does predicting size help?
+2. `gbm_rank` vs `gbm`: does predicting rank help?
+3. `gbm_r_peer` vs `gbm_r`: do peers help the return model?
+4. `gbm_rank_peer` vs `gbm_rank`: do peers help the rank model?
+
+Statistics: the weekly return difference between the two models in each
+comparison, with a paired moving-block bootstrap (blocks of 4 weeks, 5,000
+resamples). Four comparisons means a stricter interval: Bonferroni, so a 98.75%
+interval instead of 95%.
+
+A comparison PASSES only if the whole interval is above 0 AND the average
+difference is positive in both halves of the test period. WORSE if the whole
+interval is below 0. Anything else is "can't tell", which is a perfectly
+acceptable and likely outcome: with about 260 weeks, differences smaller than
+roughly 0.1% a week (about 5% a year) are probably undetectable.
+
+Rules of the road:
+- The locked holdout (from 2025-12-01) stays untouched. `final-test` still runs once.
+- The five models are research only: no live paper trading and no site
+  leaderboard rows until one passes.
+- No new variants get added to this experiment after results are seen
+  (every extra variant raises the chance one looks good by luck).
+
+Postponed, in this order, only if a comparison passes: macro features (oil,
+gold, copper, USD/CAD, VIX), dynamic peers from rolling correlations
+(static against dynamic as a head-to-head), news propagation to peers,
+per-stock response curves, graph networks.
+
+Run: `python -m stocktracker echo` (writes `reports/echo_experiment.json`; the
+Friday workflow run does it after the leaderboard).
+
 ## Rest of the tracker
 
 - Weekly paper picks start after each Friday close. Watch the first few.

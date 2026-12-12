@@ -31,13 +31,15 @@ OUR NEWS MODEL (see news.py)
 from __future__ import annotations
 
 import numpy as np
-from sklearn.ensemble import HistGradientBoostingClassifier, RandomForestClassifier
+import pandas as pd
+from sklearn.ensemble import (HistGradientBoostingClassifier, HistGradientBoostingRegressor,
+                              RandomForestClassifier)
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
-from .features import FEATURES
+from .features import FEATURES, PEER_FEATURES
 
 DESCRIPTIONS = {
     "gbm": "Gradient-boosted trees",
@@ -50,10 +52,15 @@ DESCRIPTIONS = {
     "chronos": "Amazon Chronos-Bolt-small, open-source",
     "hn": "Harbinger Northwire: our model + our news scores (news up to Friday's close)",
     "hn_sun": "Harbinger Northwire, Sunday timing: same, but weekend news counts and it picks Sunday evening",
+    "gbm_r": "ECHO: gbm predicting the trade's return instead of yes/no",
+    "gbm_rank": "ECHO: gbm predicting the return's rank among that day's stocks",
+    "gbm_r_peer": "ECHO: gbm_r plus peer features (how the same industry moved)",
+    "gbm_rank_peer": "ECHO: gbm_rank plus peer features",
 }
 ML_MODELS = {"gbm", "rf", "logreg"}
 FOUNDATION_MODELS = {"kronos", "chronos"}
 NEWS_MODELS = {"hn", "hn_sun"}
+ECHO_MODELS = ("gbm_r", "gbm_rank", "gbm_r_peer", "gbm_rank_peer")   # research only, see PLAN.md
 COVERAGE_MODELS = FOUNDATION_MODELS | NEWS_MODELS   # scored only where their inputs exist
 
 
@@ -78,6 +85,43 @@ class RuleModel:
         return np.column_stack([1 - s, s])
 
 
+class ReturnGBM:
+    """The same regularised gradient-boosted trees as `gbm`, but predicting a
+    NUMBER instead of yes/no. Two flavours (kind):
+      "return"  the trade's return, with the most extreme training returns
+                clipped (1st and 99th percentile) so a few wild days don't
+                dominate.
+      "rank"    the trade's return ranked among that day's stocks, 0 (worst)
+                to 1 (best). Only the order inside a day matters for picking.
+    It borrows the classifier interface: predict_proba's second column is the
+    SCORE (a predicted return or rank), not a probability. The scorers know
+    which gate to use (see echo.py). It is trained on the trade's return, not
+    the yes/no label (`target = "return"`), and names its own feature list.
+    """
+
+    target = "return"
+
+    def __init__(self, kind: str, features: list[str], seed: int = 0):
+        self.kind, self.features, self.seed = kind, list(features), seed
+
+    def fit(self, X, y):
+        y = pd.Series(np.asarray(y, dtype=float), index=X.index)
+        if self.kind == "rank":
+            y = y.groupby(level="Date").rank(pct=True)
+        else:
+            lo, hi = y.quantile([0.01, 0.99])
+            y = y.clip(lo, hi)
+        self.model = HistGradientBoostingRegressor(
+            max_iter=200, learning_rate=0.05, max_leaf_nodes=15,
+            min_samples_leaf=200, l2_regularization=1.0, random_state=self.seed)
+        self.model.fit(X[self.features], y)
+        return self
+
+    def predict_proba(self, X):
+        s = self.model.predict(X[self.features])
+        return np.column_stack([-s, s])
+
+
 def make(name: str, seed: int = 0, hold_days: int = 1):
     if name in FOUNDATION_MODELS:
         from .foundation import CachedForecast
@@ -92,6 +136,10 @@ def make(name: str, seed: int = 0, hold_days: int = 1):
         return HistGradientBoostingClassifier(
             max_iter=200, learning_rate=0.05, max_leaf_nodes=15,
             min_samples_leaf=200, l2_regularization=1.0, random_state=seed)
+    if name in ECHO_MODELS:
+        kind = "rank" if "rank" in name else "return"
+        cols = FEATURES + PEER_FEATURES if name.endswith("_peer") else FEATURES
+        return ReturnGBM(kind, cols, seed)
     if name == "rf":
         return make_pipeline(
             SimpleImputer(strategy="median"),
@@ -105,4 +153,4 @@ def make(name: str, seed: int = 0, hold_days: int = 1):
     raise ValueError(f"Unknown model {name!r}. Options: {', '.join(DESCRIPTIONS)}")
 
 
-__all__ = ["make", "DESCRIPTIONS", "ML_MODELS", "FOUNDATION_MODELS", "NEWS_MODELS", "FEATURES"]
+__all__ = ["make", "DESCRIPTIONS", "ML_MODELS", "FOUNDATION_MODELS", "NEWS_MODELS", "ECHO_MODELS", "FEATURES"]
