@@ -289,6 +289,41 @@ Steps, in order (each stops the next one if it fails):
      "within noise" whatever the interval says.
    - A run that runs out of time is saved as incomplete and said so.
 
+**Reproducibility results (2026-12-12, frozen prices 2532a416b9f6, 1620 s, complete).**
+Weekly-swing totals over 259 weeks; buy-all is +137.7%.
+
+- Determinism passed for all three: identical data and seed gave identical
+  scores (gbm and logreg exactly; rf within 4e-16, the picks identical).
+  So the code is not the source of the run-to-run differences.
+- Seeds alone (same data): gbm +126.6% to +226.1% across seeds 0 to 4 (mean
+  +175.1%; the reference seed 0 is the highest), rf +139.5% to +171.0% (mean
+  +148.0%). Weekly pick overlap with the reference fell to 45% (gbm) and 62% (rf)
+  in the worst run.
+- Tiny price changes: noise of one part in 100 million (1e-8, below Yahoo's real
+  drift of about 3e-7 measured between the two caches) moved gbm by up to 22
+  points, rf 15, logreg 9. At 1e-6: gbm 89, rf 39, logreg 15. Re-adjustment-style
+  steps at 1e-4: gbm 45, rf 10, logreg 5. Positions capped at 1/5 behave the same
+  way, so the equal-weight-among-passers rule is not the cause.
+- Across all 15 non-identical variants: gbm total mean +189% (sd 37), rf +162%
+  (sd 20), logreg +171% (sd 13); average net per trade gbm 0.436% (sd 0.052), rf
+  0.397% (sd 0.030), logreg 0.415% (sd 0.018) against buy-all 0.348%. Four of the
+  gbm variants and one of the rf variants fall below buy-all.
+- Noise floor (largest move in total return from the reference): gbm 99 points,
+  rf 39, logreg 37. Gaps between these models, and between any of them and
+  buy-all, in a single run are inside it. This measures implementation noise
+  (seeds, rounding), not market luck, so it does not by itself say whether an
+  edge over buy-all exists; it says a single run cannot show one.
+- Not measured: the ECHO models (gbm_r, gbm_rank and the peer versions) were
+  outside the pre-registered list. Their gaps to gbm on the frozen prices are
+  +0.21, +0.17, -0.23 and -0.08 %/week, all "can't tell". The gbm per-trade
+  spread above (0.14 points between its lowest and highest variant) is the same
+  size as these gaps, so under the noise-floor rule they are within noise.
+
+Open decisions for Leon (nothing changed yet): average each model over several
+seeds before comparing; measure the ECHO models' noise the same way; change how
+a holiday week's overlap is handled (the 45 overlapping weekly-swing pairs hold
+the same stock in both legs in 37 (gbm), 41 (rf) and 42 (logreg) of them).
+
 **Re-running ECHO and the leaderboard.** The first run after the freeze rebuilds
 both on the frozen prices. Rules, models, thresholds and the 98.75% intervals
 are unchanged; the numbers will differ because 11 stocks now have their full
