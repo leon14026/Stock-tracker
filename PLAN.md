@@ -369,6 +369,17 @@ holdout is not opened, and a result does not change paper trading.
   reversal. Overlap is the weekly Jaccard of the baskets.
 - `promoted` stays false. Prospective paper trading is a later, separate decision.
 
+## Robustness, after the funded comparison
+
+A nomination for prospective shadow trading requires all of: the primary
+interval above zero in both halves; the same at block lengths 2, 4 and 8;
+the gap surviving without its five best weeks; ECHO-R ahead of matched XIU
+and ahead of reversal at 30 basis points; every seed ahead of reversal;
+the ablation without the one-day return still ahead of reversal; no industry
+group above half of the fills. The frozen universe has no delisted names, and
+that bias is stated on the recommendation. `promoted` stays false either way.
+`final-test` is not run.
+
 ## Rest of the tracker
 
 - Weekly paper picks start after each Friday close. Watch the first few.
