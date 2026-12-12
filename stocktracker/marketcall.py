@@ -259,7 +259,7 @@ def score(max_hold_days: int = 365) -> dict:
     rows = []
     for _, p in picks.iterrows():
         row = {k: p[k] for k in ("date", "expert", "company", "ticker", "source")}
-        path = data._cache_path(p["ticker"]) if p["ticker"] not in ("", "?") else None
+        path = data.market_call_path(p["ticker"]) if p["ticker"] not in ("", "?") else None
         if path is None or not path.exists():
             rows.append(row)
             continue
