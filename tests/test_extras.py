@@ -178,7 +178,8 @@ def test_score_against_xiu(tmp_project):
     def bars(o, c):
         return pd.DataFrame({"Open": o, "High": max(o, c), "Low": min(o, c), "Close": np.linspace(o, c, 10),
                              "Volume": 1}, index=pd.Index(dates, name="Date"))
-    bars(100, 110).to_csv(data._cache_path("PICK.TO"))
+    (data.DATA_DIR / "market_call").mkdir(parents=True, exist_ok=True)
+    bars(100, 110).to_csv(data.market_call_path("PICK.TO"))   # picks live in their own cache
     bars(50, 51).to_csv(data._cache_path(data.MARKET_TICKER))
     pd.DataFrame([{"date": "2026-01-05", "expert": "A", "company": "Pick", "ticker": "PICK.TO",
                    "source": "manual", "url": ""}]).to_csv(marketcall.PICKS_FILE, index=False)
