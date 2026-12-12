@@ -1,0 +1,362 @@
+{
+ "created_utc": "2026-12-12T16:20:06Z",
+ "what": "Yahoo Finance daily bars (yfinance, auto_adjust=True), cut before the locked holdout",
+ "holdout_start": "2025-12-01",
+ "last_date_included": "2025-11-28",
+ "universe_sha256": "a5d94707d10fff7859f47c01ee144748dfc691889af8c4c16f2f74cb8c15c017",
+ "code_commit": "979bca2888c2dd8574428653df4a84a233f94737",
+ "yfinance": "1.8.0",
+ "pandas": "3.1.2",
+ "coverage_summary": {
+  "universe": 47,
+  "calendar_rows": 2009,
+  "calendar_first": "2018-12-11",
+  "calendar_last": "2026-12-11",
+  "rows_histogram": {
+   "1012": 1,
+   "2009": 47
+  },
+  "files_failing": [],
+  "market_call_files": 0
+ },
+ "coverage_warnings": 104,
+ "files": {
+  "XIU_TO.csv": {
+   "ticker": "XIU.TO",
+   "sha256": "ef45a93a359bb7162b1282f310e76bf5eabba3747ceff9a192696391a0771def",
+   "rows": 1749,
+   "first": "2018-12-11",
+   "last": "2025-11-28"
+  },
+  "RY_TO.csv": {
+   "ticker": "RY.TO",
+   "sha256": "bc0bed9a2b96086e0dd66abc8a6df974de9e8cc7a47f06957d2e0f699ef76968",
+   "rows": 1749,
+   "first": "2018-12-11",
+   "last": "2025-11-28"
+  },
+  "TD_TO.csv": {
+   "ticker": "TD.TO",
+   "sha256": "3abc1ec3d2e4c32210540249011dcf099b362eeff64d73e1471a3d7505248e5c",
+   "rows": 1749,
+   "first": "2018-12-11",
+   "last": "2025-11-28"
+  },
+  "BNS_TO.csv": {
+   "ticker": "BNS.TO",
+   "sha256": "97d13f24207ee4482c62e49f66b9a53a97ec7d3ca790a157bab2293a64a7ad83",
+   "rows": 1749,
+   "first": "2018-12-11",
+   "last": "2025-11-28"
+  },
+  "BMO_TO.csv": {
+   "ticker": "BMO.TO",
+   "sha256": "1e2d147ca30c0d59febba97c44eb628b35ca2ff96f3c462db024a0fdb4454ca5",
+   "rows": 1749,
+   "first": "2018-12-11",
+   "last": "2025-11-28"
+  },
+  "CM_TO.csv": {
+   "ticker": "CM.TO",
+   "sha256": "0c0571db1df1fc79ef2c24ff13f7c9d468c729b205ad3954136d420db9ebf9de",
+   "rows": 1749,
+   "first": "2018-12-11",
+   "last": "2025-11-28"
+  },
+  "NA_TO.csv": {
+   "ticker": "NA.TO",
+   "sha256": "ecff6398d6a1f7f256af338f72dc530163e82a47e73f9255637def7b26e72ec9",
+   "rows": 1749,
+   "first": "2018-12-11",
+   "last": "2025-11-28"
+  },
+  "MFC_TO.csv": {
+   "ticker": "MFC.TO",
+   "sha256": "581cab25da917bb20d34f0ababe813514f214b3acfc3645e85486463ae7c2509",
+   "rows": 1749,
+   "first": "2018-12-11",
+   "last": "2025-11-28"
+  },
+  "SLF_TO.csv": {
+   "ticker": "SLF.TO",
+   "sha256": "a895cf149c9abd45e8ce3360143b6e3d1fc3b6e2b503fef3e22e2cf8f1f968db",
+   "rows": 1749,
+   "first": "2018-12-11",
+   "last": "2025-11-28"
+  },
+  "IFC_TO.csv": {
+   "ticker": "IFC.TO",
+   "sha256": "f8ccbee605747b6e6ed2775201cea32495d2c9e348b4244239bb938bc46cadd2",
+   "rows": 1749,
+   "first": "2018-12-11",
+   "last": "2025-11-28"
+  },
+  "POW_TO.csv": {
+   "ticker": "POW.TO",
+   "sha256": "1830e9e64b3edd10f706c1ae54c36c869f6a57758dc655ea58cf9f5eee6e73d8",
+   "rows": 1749,
+   "first": "2018-12-11",
+   "last": "2025-11-28"
+  },
+  "BN_TO.csv": {
+   "ticker": "BN.TO",
+   "sha256": "c45deed4a49c82e19add2763f7fd34594c9fda5783fa50c95c507400a817c345",
+   "rows": 1749,
+   "first": "2018-12-11",
+   "last": "2025-11-28"
+  },
+  "BAM_TO.csv": {
+   "ticker": "BAM.TO",
+   "sha256": "1ea27eb42bd2b6860b482cedab60d868bafb84c1a5ca919a9ab27fb88914520e",
+   "rows": 752,
+   "first": "2022-12-01",
+   "last": "2025-11-28"
+  },
+  "ENB_TO.csv": {
+   "ticker": "ENB.TO",
+   "sha256": "e4e77a828cd5fa8f265fb469530011bba140e5b688d3fb63df304ab2b219d597",
+   "rows": 1749,
+   "first": "2018-12-11",
+   "last": "2025-11-28"
+  },
+  "TRP_TO.csv": {
+   "ticker": "TRP.TO",
+   "sha256": "3c40bcb1ac94e407437076375d0f51f4b9ab89b20f29f6274de59adadd4a7e80",
+   "rows": 1749,
+   "first": "2018-12-11",
+   "last": "2025-11-28"
+  },
+  "CNQ_TO.csv": {
+   "ticker": "CNQ.TO",
+   "sha256": "93b4645d4ccf4d2251913d33643beaeaf83286508efdaa1f340d15c1395285c4",
+   "rows": 1749,
+   "first": "2018-12-11",
+   "last": "2025-11-28"
+  },
+  "SU_TO.csv": {
+   "ticker": "SU.TO",
+   "sha256": "e169e22653504d8b23c08beffd49fa504c426fdc5fdb4c2c4993a5b13574e434",
+   "rows": 1749,
+   "first": "2018-12-11",
+   "last": "2025-11-28"
+  },
+  "CVE_TO.csv": {
+   "ticker": "CVE.TO",
+   "sha256": "91a7d9dea0f2afd73b0a566cfe3bc5751f0d764f827ca023c53a97699e39cd77",
+   "rows": 1749,
+   "first": "2018-12-11",
+   "last": "2025-11-28"
+  },
+  "IMO_TO.csv": {
+   "ticker": "IMO.TO",
+   "sha256": "6b2fd455b99bc350e4f6341ecd8f91fa94ebc541abe6a671f9ac89f5dd7710a4",
+   "rows": 1749,
+   "first": "2018-12-11",
+   "last": "2025-11-28"
+  },
+  "TOU_TO.csv": {
+   "ticker": "TOU.TO",
+   "sha256": "f5deafa28982200376b50dacaa2a60c2dc5b04997f798edc8925fbd2c45698f1",
+   "rows": 1749,
+   "first": "2018-12-11",
+   "last": "2025-11-28"
+  },
+  "PPL_TO.csv": {
+   "ticker": "PPL.TO",
+   "sha256": "2dcecdbbf65877ddc8a6ba911f2c1e8dcf840a2509014d442f1623d8aad7e66d",
+   "rows": 1749,
+   "first": "2018-12-11",
+   "last": "2025-11-28"
+  },
+  "ABX_TO.csv": {
+   "ticker": "ABX.TO",
+   "sha256": "d6f4126a29f4318f325b7134bdea31eb202e22e57802a02f4596296de58cb34d",
+   "rows": 1749,
+   "first": "2018-12-11",
+   "last": "2025-11-28"
+  },
+  "AEM_TO.csv": {
+   "ticker": "AEM.TO",
+   "sha256": "5d397051e1cbda378f3e419a6ec509f526c998f6f66395b76c35dffeb392325f",
+   "rows": 1749,
+   "first": "2018-12-11",
+   "last": "2025-11-28"
+  },
+  "WPM_TO.csv": {
+   "ticker": "WPM.TO",
+   "sha256": "b38cb372d37b85707500f00fca208f080d085fc505b15f73d1f849533434deb0",
+   "rows": 1749,
+   "first": "2018-12-11",
+   "last": "2025-11-28"
+  },
+  "FNV_TO.csv": {
+   "ticker": "FNV.TO",
+   "sha256": "2db3e8a277d67081f88c92d24babee73fe49b55994a56fff2f7d8cc3a93137ef",
+   "rows": 1749,
+   "first": "2018-12-11",
+   "last": "2025-11-28"
+  },
+  "NTR_TO.csv": {
+   "ticker": "NTR.TO",
+   "sha256": "d11de2ae9b20c60e2734052d503f7e16091d8895cc5c787789c370faeaea7aff",
+   "rows": 1749,
+   "first": "2018-12-11",
+   "last": "2025-11-28"
+  },
+  "TECK-B_TO.csv": {
+   "ticker": "TECK-B.TO",
+   "sha256": "1b902cec56b18d8017bbe6662ecd520c68b37918580acd658b9a4be42e194fff",
+   "rows": 1749,
+   "first": "2018-12-11",
+   "last": "2025-11-28"
+  },
+  "FM_TO.csv": {
+   "ticker": "FM.TO",
+   "sha256": "6f488aca68895a74ebfeb3e2b7bbf7577616b2ef867778421d56c57e5519dcd7",
+   "rows": 1749,
+   "first": "2018-12-11",
+   "last": "2025-11-28"
+  },
+  "CCO_TO.csv": {
+   "ticker": "CCO.TO",
+   "sha256": "a8a18e5939095bd03169b75f99cf8b3c34be71b8a6b142ad98e21fb47fc24df4",
+   "rows": 1749,
+   "first": "2018-12-11",
+   "last": "2025-11-28"
+  },
+  "K_TO.csv": {
+   "ticker": "K.TO",
+   "sha256": "5e1e8072819db62733faf029c0e2c7d2102735f2c451f7742af551f401e2f14d",
+   "rows": 1749,
+   "first": "2018-12-11",
+   "last": "2025-11-28"
+  },
+  "CNR_TO.csv": {
+   "ticker": "CNR.TO",
+   "sha256": "017025a121516833ea20234b470bf2884a7ae63c5ac67c15a78f7c7b5f3184ef",
+   "rows": 1749,
+   "first": "2018-12-11",
+   "last": "2025-11-28"
+  },
+  "CP_TO.csv": {
+   "ticker": "CP.TO",
+   "sha256": "bd37c4ed12cd015e03550f27a608f5f961cee5cf0401585dcecc25eced8552fc",
+   "rows": 1749,
+   "first": "2018-12-11",
+   "last": "2025-11-28"
+  },
+  "WCN_TO.csv": {
+   "ticker": "WCN.TO",
+   "sha256": "158704a8b093e1f7b086e83fdcf945ab775b0d7406fa44d1976df162952e0268",
+   "rows": 1749,
+   "first": "2018-12-11",
+   "last": "2025-11-28"
+  },
+  "TFII_TO.csv": {
+   "ticker": "TFII.TO",
+   "sha256": "6c833925b3634b02e5bb5a54f19a54cb539285d3babb70df5ac71f7b336cc310",
+   "rows": 1749,
+   "first": "2018-12-11",
+   "last": "2025-11-28"
+  },
+  "SHOP_TO.csv": {
+   "ticker": "SHOP.TO",
+   "sha256": "0e0ea8e26bb516d3ffb45287bc86ae596708cbc5c158c14690cf21cced90ed56",
+   "rows": 1749,
+   "first": "2018-12-11",
+   "last": "2025-11-28"
+  },
+  "CSU_TO.csv": {
+   "ticker": "CSU.TO",
+   "sha256": "d160b4e18108ab0110f5e48d1250cbb1d2d7bd5d6726d86c68b17af4bcd9bd4c",
+   "rows": 1749,
+   "first": "2018-12-11",
+   "last": "2025-11-28"
+  },
+  "GIB-A_TO.csv": {
+   "ticker": "GIB-A.TO",
+   "sha256": "9f7b4df6c1cc8749293a7f275e66ae6d4b793bdb3131d4301f4dd8cbb768a8bf",
+   "rows": 1749,
+   "first": "2018-12-11",
+   "last": "2025-11-28"
+  },
+  "BCE_TO.csv": {
+   "ticker": "BCE.TO",
+   "sha256": "b41e119eee5e3d21c71b69c42a4a762c82bc7134b722cd0c48687df47620ba6e",
+   "rows": 1749,
+   "first": "2018-12-11",
+   "last": "2025-11-28"
+  },
+  "T_TO.csv": {
+   "ticker": "T.TO",
+   "sha256": "a1cc5fc0d9a9299492311ce86cb069e2c9940754918889868a8b38f229658f25",
+   "rows": 1749,
+   "first": "2018-12-11",
+   "last": "2025-11-28"
+  },
+  "RCI-B_TO.csv": {
+   "ticker": "RCI-B.TO",
+   "sha256": "b24824c17b48d2a715a494320529b89753ed1b69f703a27a255550bff3a29645",
+   "rows": 1749,
+   "first": "2018-12-11",
+   "last": "2025-11-28"
+  },
+  "ATD_TO.csv": {
+   "ticker": "ATD.TO",
+   "sha256": "7d6d626fd01e5a86fb3ee2ad78c9bb2304b4255bb52db7fa40c86cfaff8f1bbd",
+   "rows": 1749,
+   "first": "2018-12-11",
+   "last": "2025-11-28"
+  },
+  "L_TO.csv": {
+   "ticker": "L.TO",
+   "sha256": "a0d7af464f3d9d07d35cd8bef12ec8ba892b18b44f0d7d82e5f0b1015b6bff7a",
+   "rows": 1749,
+   "first": "2018-12-11",
+   "last": "2025-11-28"
+  },
+  "DOL_TO.csv": {
+   "ticker": "DOL.TO",
+   "sha256": "918215a9994762091e17102dac96fd2f873f620c9cbe9941fa2ec2ff9c953cb2",
+   "rows": 1749,
+   "first": "2018-12-11",
+   "last": "2025-11-28"
+  },
+  "QSR_TO.csv": {
+   "ticker": "QSR.TO",
+   "sha256": "9e045865d4721719be512daaf5f458193ebc2b24525d86b25f71bc2290813bf3",
+   "rows": 1749,
+   "first": "2018-12-11",
+   "last": "2025-11-28"
+  },
+  "MG_TO.csv": {
+   "ticker": "MG.TO",
+   "sha256": "0971116c7500286b3ee0ee122de6f788eb7122931942b948b4ee9983413c3f9d",
+   "rows": 1749,
+   "first": "2018-12-11",
+   "last": "2025-11-28"
+  },
+  "FTS_TO.csv": {
+   "ticker": "FTS.TO",
+   "sha256": "3b84591d0cd24b116f01cd8a7071f49d9b7992df3129973102c07080652484c5",
+   "rows": 1749,
+   "first": "2018-12-11",
+   "last": "2025-11-28"
+  },
+  "EMA_TO.csv": {
+   "ticker": "EMA.TO",
+   "sha256": "0ea4027409229e0a51a394e84c07cd7adb2f2a37ac38abdb44da8ccc3d46cb47",
+   "rows": 1749,
+   "first": "2018-12-11",
+   "last": "2025-11-28"
+  },
+  "H_TO.csv": {
+   "ticker": "H.TO",
+   "sha256": "272c0354978e3dceab326d66d73d41c9b4c562d4e6f57aaa92b0036cdfddf14a",
+   "rows": 1749,
+   "first": "2018-12-11",
+   "last": "2025-11-28"
+  }
+ },
+ "manifest_sha256": "2532a416b9f6bd14649e4aa6a75f5badf74bd8d46b728b647a89e76ac2e8ccb4"
+}

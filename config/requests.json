@@ -1,5 +1,5 @@
 {
   "_note": "One-time research requests, picked up by the next run (see PLAN.md, 'Research data integrity'). A run sets a request to 'done' after carrying it out, so it never repeats.",
-  "freeze": "requested",
+  "freeze": "done 2026-12-12 (2532a416b9f6)",
   "repro": "not_requested"
 }

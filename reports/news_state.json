@@ -17,17 +17,17 @@
 }
 },
 "2026-12-12": {
-"new": 1,
+"new": 0,
 "ok": true,
 "sources": {
-"globenewswire": "ok: 94 releases",
-"newswire": "ok: 327 releases"
+"globenewswire": "ok: 91 releases",
+"newswire": "ok: 325 releases"
 }
 }
 },
 "first_day": "2026-12-10",
 "last_day": "2026-12-12",
-"last_run": "2026-12-12T16:07",
+"last_run": "2026-12-12T16:20",
 "requests_last_run": 8,
 "status": "ok"
 }
