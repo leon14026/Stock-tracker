@@ -8,6 +8,9 @@ vendor/
 reports/*
 !reports/leaderboard.json
 !reports/echo_experiment.json
+!reports/coverage.json
+!reports/audit.json
+!reports/reproducibility.json
 !reports/final_test.json
 !reports/market_call_state.json
 !reports/news_state.json

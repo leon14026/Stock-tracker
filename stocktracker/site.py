@@ -418,7 +418,7 @@ function renderBoard() {
   const el = document.getElementById('bt-body');
   const lb = D.leaderboard;
   document.getElementById('bt-sub').textContent = lb
-    ? `Walk-forward test on history before ${D.holdout_start}: each model trains only on the past, is tested on the next quarter, then retrains. Generated ${lb.generated.slice(0, 10)}.`
+    ? `Walk-forward test on history before ${D.holdout_start}: each model trains only on the past, is tested on the next quarter, then retrains. Generated ${lb.generated.slice(0, 10)}. ${lb.data && lb.data.source === 'frozen' ? `Prices: frozen research set (checksum ${lb.data.manifest_sha256.slice(0, 10)}, through ${lb.data.last_date}).` : 'Prices: live download (not frozen yet).'}`
     : '';
   if (!lb || !lb.baselines[style]) { el.innerHTML = `<div class="empty">Leaderboard not built yet.</div>`; return; }
   el.innerHTML = boardHTML(lb, 'c-bt', 'ML model (backtest)');

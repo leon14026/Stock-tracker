@@ -1,6 +1,10 @@
 """Command line entry point.
 
     python -m stocktracker fetch          download / refresh TSX data
+    python -m stocktracker coverage       are both price caches complete and sane? (reports/coverage.json)
+    python -m stocktracker freeze         freeze the research prices with checksums (research/)
+    python -m stocktracker audit          entry/exit timing, embargo and overlapping-position audit
+    python -m stocktracker repro          seed / perturbed-price reproducibility experiments
     python -m stocktracker compare        every model x every style, dev period only
     python -m stocktracker echo           ECHO experiment (peer features, return/rank targets)
     python -m stocktracker backtest       one model + one style in detail
@@ -24,7 +28,8 @@ import argparse
 
 import pandas as pd
 
-from . import backtest, data, echo, evaluate, features, fingerprint, foundation, gdelt, marketcall, model, news, paper, site, synthetic
+from . import (audit, backtest, coverage, data, echo, evaluate, features, fingerprint, foundation, freeze,
+               gdelt, marketcall, model, news, paper, repro, site, synthetic)
 from . import config as cfg
 
 DISCLAIMER = ("Educational paper-trading output, not financial advice. "
@@ -34,13 +39,32 @@ DISCLAIMER = ("Educational paper-trading output, not financial advice. "
 class Project:
     """Loads cached data once and builds datasets per holding period."""
 
-    def __init__(self, settings: dict, bars=None, market=None):
+    def __init__(self, settings: dict, bars=None, market=None, research: bool = False):
+        """research=True reads the frozen, checksummed prices when they exist (and refuses
+        to run if they fail verification). Live paper trading leaves it False: it needs
+        today's prices."""
         self.settings = settings
+        self.source, self.manifest = "given", None
         if bars is None:
-            bars, market = data.load_cached(data.load_universe())
+            if research and freeze.exists():
+                try:
+                    bars, market, self.manifest = freeze.load(settings)
+                except freeze.FreezeError as e:
+                    raise SystemExit(str(e))
+                self.source = "frozen"
+            else:
+                bars, market = data.load_cached(data.load_universe())
+                self.source = "live"
             if not bars:
                 raise SystemExit("No cached tickers. Run:  python -m stocktracker fetch")
         self.bars, self.market, self._ds = bars, market, {}
+
+    def data_info(self) -> dict:
+        """Which prices a result was computed from (stored with every research report)."""
+        if self.manifest:
+            return {"source": "frozen", "manifest_sha256": self.manifest["manifest_sha256"],
+                    "frozen_utc": self.manifest["created_utc"], "last_date": self.manifest["last_date_included"]}
+        return {"source": self.source}
 
     def dataset(self, hold: int) -> pd.DataFrame:
         if hold not in self._ds:
@@ -70,11 +94,88 @@ def cmd_fetch(a):
         print(f"\nFailed: {', '.join(failed)}  (fix or remove them in config/universe.txt)")
 
 
+def _step_summary(text: str):
+    """Show a short report on the GitHub run page (no-op elsewhere)."""
+    import os
+    path = os.environ.get("GITHUB_STEP_SUMMARY")
+    if path:
+        with open(path, "a") as f:
+            f.write(text)
+
+
+def cmd_coverage(a):
+    s = cfg.load()
+    r = coverage.run(s, picks=marketcall.pick_tickers())
+    coverage.print_report(r)
+    path = evaluate.save(r, "coverage.json")
+    _step_summary(coverage.markdown(r))
+    print(f"Saved {path.relative_to(cfg.ROOT)}")
+    if not r["ok"]:
+        raise SystemExit(1)
+
+
+def cmd_freeze(a):
+    s = cfg.load()
+    if a.if_requested:
+        state = freeze.request_state("freeze")
+        if state != "requested":
+            print(f"Freeze not requested (config/requests.json: freeze = {state}); skipping.")
+            return
+        if freeze.exists():
+            print("Already frozen; marking the request done.")
+            freeze.mark_done("freeze", "already frozen")
+            return
+    try:
+        m = freeze.freeze(s)
+    except freeze.FreezeError as e:
+        raise SystemExit(f"Not frozen: {e}")
+    print(f"Frozen {len(m['files'])} files, last date {m['last_date_included']}, "
+          f"set checksum {m['manifest_sha256']}")
+    freeze.verify(s)
+    print("Verified: every checksum matches, no holdout rows.")
+    if a.if_requested:
+        freeze.mark_done("freeze", m["manifest_sha256"][:12])
+    _step_summary(f"### Research prices frozen\n{len(m['files'])} files, last date {m['last_date_included']}, "
+                  f"checksum `{m['manifest_sha256']}`\n")
+
+
+def cmd_audit(a):
+    s = cfg.load()
+    proj = Project(s, research=True)
+    print(f"Timing audit on {proj.source} prices.")
+    r = audit.run(proj, s, step_days=a.step_days)
+    r["data"] = proj.data_info()
+    audit.print_report(r)
+    path = evaluate.save(r, "audit.json")
+    print(f"Saved {path.relative_to(cfg.ROOT)}")
+
+
+def cmd_repro(a):
+    s = cfg.load()
+    if a.if_requested:
+        state = freeze.request_state("repro")
+        if state != "requested":
+            print(f"Reproducibility run not requested (config/requests.json: repro = {state}); skipping.")
+            return
+    if not freeze.exists():
+        raise SystemExit("The reproducibility experiments only run on frozen prices. Freeze them first.")
+    proj = Project(s, research=True)
+    rcfg = repro.load_config()
+    path = evaluate.REPORTS / "reproducibility.json"
+    r = repro.run(proj, s, rcfg, minutes=a.minutes, save=lambda res: evaluate.save(res, "reproducibility.json"))
+    evaluate.save(r, "reproducibility.json")
+    repro.print_report(r)
+    print(f"\nSaved {path.relative_to(cfg.ROOT)}")
+    if a.if_requested and not r["incomplete"]:
+        freeze.mark_done("repro", "complete")
+
+
 def cmd_compare(a, proj=None):
     s = cfg.load()
-    proj = proj or Project(s)
-    print(f"Dev period only (before the locked holdout, {s['holdout_start'].date()}).")
+    proj = proj or Project(s, research=True)
+    print(f"Dev period only (before the locked holdout, {s['holdout_start'].date()}). Prices: {proj.source}.")
     result = evaluate.leaderboard(proj.dev, proj.market, s, step_days=a.step_days)
+    result["data"] = proj.data_info()
     result["fingerprint"]["tickers"] = fingerprint.tickers(proj.bars, proj.market, s["holdout_start"])
     evaluate.print_table(result)
     path = evaluate.save(result, "leaderboard.json")
@@ -85,9 +186,11 @@ def cmd_compare(a, proj=None):
 def cmd_echo(a, proj=None):
     """The ECHO experiment (rules in PLAN.md). Development period only."""
     s = cfg.load()
-    proj = proj or Project(s)
-    print(f"ECHO experiment, dev period only (before the locked holdout, {s['holdout_start'].date()}).")
+    proj = proj or Project(s, research=True)
+    print(f"ECHO experiment, dev period only (before the locked holdout, {s['holdout_start'].date()}). "
+          f"Prices: {proj.source}.")
     result = echo.run(proj.dev, s, step_days=a.step_days)
+    result["data"] = proj.data_info()
     echo.print_table(result)
     path = evaluate.save(result, "echo_experiment.json")
     print(f"\nSaved {path.relative_to(cfg.ROOT)}. Only weekly-swing gets a verdict; the rest is exploratory.")
@@ -262,6 +365,21 @@ def main(argv=None):
     f = sub.add_parser("fetch")
     f.add_argument("--years", type=int, default=8)
     f.set_defaults(fn=cmd_fetch)
+
+    sub.add_parser("coverage", help="check both price caches for completeness").set_defaults(fn=cmd_coverage)
+
+    fz = sub.add_parser("freeze", help="freeze the research prices with checksums (needs coverage OK)")
+    fz.add_argument("--if-requested", action="store_true", help="only when config/requests.json asks for it")
+    fz.set_defaults(fn=cmd_freeze)
+
+    au = sub.add_parser("audit", help="entry/exit timing, embargo and overlapping-position audit")
+    au.add_argument("--step-days", type=int, default=None, help="same fold spacing as the leaderboard by default")
+    au.set_defaults(fn=cmd_audit)
+
+    rp = sub.add_parser("repro", help="reproducibility experiments on the frozen prices")
+    rp.add_argument("--minutes", type=float, default=None, help="stop starting new runs after this long")
+    rp.add_argument("--if-requested", action="store_true", help="only when config/requests.json asks for it")
+    rp.set_defaults(fn=cmd_repro)
 
     c = sub.add_parser("compare")
     c.add_argument("--step-days", type=int, default=None, help="retrain every N days")

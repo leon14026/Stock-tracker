@@ -1,0 +1,12 @@
+{
+  "_note": "Controlled reproducibility experiments (rules pre-registered in PLAN.md). Existing models only; weekly-swing; frozen research prices only.",
+  "style": "weekly-swing",
+  "models": ["gbm", "rf", "logreg"],
+  "seeds": [0, 1, 2, 3, 4],
+  "repeat_runs": 2,
+  "noise_levels": [1e-8, 1e-6, 1e-4],
+  "noise_replicates": 2,
+  "step_levels": [1e-6, 1e-4],
+  "step_replicates": 2,
+  "equal_tolerance": 1e-9
+}

@@ -56,6 +56,7 @@ Each under three trading styles (`config/settings.json`):
 - **Costs on every trade.** 0.10% round trip by default.
 - **Locked holdout.** Everything from **2025-12-01** is hidden from tuning and tested exactly once (`final-test`).
 - **ECHO experiment.** Does predicting a trade's return (or rank) instead of yes/no help, and do industry-peer features help? Four comparisons against the plain `gbm`, rules fixed in `PLAN.md` before any result; run with `python -m stocktracker echo`. Research only: no live trading unless one passes. The backtest chart can show the ECHO models too (tick box above it); their lines come from the always-pick-the-top test, so compare them with `gbm (never skips)`.
+- **Frozen research prices.** Yahoo's adjusted prices change slightly on every download, which moved backtest totals between identical runs. Research reads `research/prices/` instead, with a SHA-256 checksum per file in `research/MANIFEST.json`; the holdout is not in those files. `coverage` checks both price caches for truncated or broken history, `audit` checks every entry, exit and embargo date, and `repro` measures how much seeds and tiny price changes move the results. Rules in `PLAN.md`.
 - **Live paper trading.** Every model's picks are logged before the next open and scored afterwards, in `paper/<style>.csv`. The site shows each day's result next to XIU and the AI funds (AIEQ, ARTI.TO) bought and sold at the same times ("same days", no costs).
 - **Sanity tests.** On pure random data nothing wins; on data with a planted pattern the models find it.
 

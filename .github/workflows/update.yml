@@ -37,7 +37,7 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 180   # a day with the reproducibility experiments takes up to ~2 h
     steps:
       # Start from the latest main, not the commit that triggered this run:
       # runs queue one at a time, and the run before may have saved results.
@@ -59,6 +59,19 @@ jobs:
       - name: BNN Market Call picks (polite; falls back to the manual list if blocked)
         continue-on-error: true
         run: python -m stocktracker market-call
+
+      # Both price caches must be complete before anything is researched (PLAN.md,
+      # "Research data integrity"). A failure skips freeze, leaderboard, ECHO, audit
+      # and the experiments below. Paper trading still runs.
+      - name: Price coverage (research cache + Market Call cache)
+        id: coverage
+        continue-on-error: true
+        run: python -m stocktracker coverage
+
+      - name: Freeze research prices (once, only when config/requests.json asks)
+        if: steps.coverage.outcome == 'success'
+        continue-on-error: true
+        run: python -m stocktracker freeze --if-requested
 
       - name: Harbinger Northwire news (press-release sitemaps, ~9 polite requests, stops if refused)
         continue-on-error: true
@@ -95,6 +108,7 @@ jobs:
         run: python -m stocktracker paper-run
 
       - name: Backtest leaderboard (Fridays, code changes, first run, or on request)
+        if: steps.coverage.outcome == 'success'
         env:
           EVENT: ${{ github.event_name }}
           REBUILD: ${{ inputs.rebuild_leaderboard }}
@@ -109,6 +123,7 @@ jobs:
       # Same days as the leaderboard. Research only (rules in PLAN.md); a failure here
       # must never stop the daily paper trading, so it can't fail the run.
       - name: ECHO experiment (Fridays, code changes, first run, or on request)
+        if: steps.coverage.outcome == 'success'
         continue-on-error: true
         timeout-minutes: 30
         env:
@@ -122,6 +137,31 @@ jobs:
             echo "ECHO is rebuilt on Fridays; skipping."
           fi
 
+      # Entry/exit dates, embargo and overlapping positions, on the frozen prices.
+      # Reads git history for the paper-log timing check, so it needs the full clone.
+      - name: Timing audit (same days as the leaderboard)
+        if: steps.coverage.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 15
+        env:
+          EVENT: ${{ github.event_name }}
+          REBUILD: ${{ inputs.rebuild_leaderboard }}
+        run: |
+          if [ "$EVENT" = "push" ] || [ "$REBUILD" = "true" ] || \
+             [ ! -f reports/audit.json ] || [ "$(date -u +%u)" = "5" ]; then
+            git fetch --unshallow --quiet || true
+            python -m stocktracker audit
+          else
+            echo "The audit is rebuilt on Fridays; skipping."
+          fi
+
+      # One-time: runs only when config/requests.json says repro = "requested", on frozen prices.
+      - name: Reproducibility experiments (seeds and perturbed prices; only when requested)
+        if: steps.coverage.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 90
+        run: python -m stocktracker repro --if-requested --minutes 75
+
       - name: Build site
         run: python -m stocktracker build-site
 
@@ -131,10 +171,15 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A paper reports config
           git add -A news 2>/dev/null || true
+          git add -A research 2>/dev/null || true
           if git diff --cached --quiet; then echo "Nothing to commit"; else
             git commit -m "Scoreboard update $(date -u +%Y-%m-%d)"
             git pull --rebase --autostash -X theirs && git push
           fi
+
+      - name: Say so if the price coverage check failed
+        if: steps.coverage.outcome == 'failure'
+        run: echo "::error title=Price coverage failed::Freeze, leaderboard, ECHO, audit and experiments were skipped this run. See reports/coverage.json."
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

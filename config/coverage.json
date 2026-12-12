@@ -1,0 +1,12 @@
+{
+  "_note": "Thresholds for `python -m stocktracker coverage`. late_listings are real new listings (not truncated downloads): ticker -> first day it can have prices.",
+  "late_listings": {"BAM.TO": "2022-12-01"},
+  "start_tolerance_days": 7,
+  "max_missing_pct": 1.0,
+  "max_gap_days": 3,
+  "max_stale_days": 6,
+  "warn_return": 0.4,
+  "fail_return": 0.6,
+  "ohlc_tolerance": 0.001,
+  "cross_cache_warn": 0.001
+}

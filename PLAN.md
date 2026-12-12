@@ -188,6 +188,96 @@ Notes added after the first results (the rules above are unchanged):
   table, for comparison only. They are not leaderboard contenders and still do
   not paper-trade.
 
+## Research data integrity (2026-12-12): coverage, freeze, audit, reproducibility
+
+Why: results moved between identical runs, and the cause turned out to be two
+separate problems in the data. Both are checked before any new model is added.
+No new models, and no rule changes in the ECHO experiment, until all of this is done.
+
+**Finding 1, truncated history (fixed by PR #3).** The Market Call step downloaded
+2 years of prices into the same files as the 8-year research history. 11 of the
+47 stocks (BN, ENB, SU, PPL, AEM, WPM, FNV, CP, TFII, CSU, EMA) had only about a
+year of rows before the holdout (243 instead of 1749) in every backtest, ECHO run
+and live training set until now. (BAM.TO, 752 rows, is a genuine December 2022
+listing.) Market Call now writes to `data/market_call/`. Every earlier
+leaderboard and ECHO number came from that truncated history, so they will be
+recomputed on the corrected, frozen data with the same rules.
+
+**Finding 2, price drift (handled by the freeze).** Yahoo re-computes adjusted
+prices on every download and the last digits change. Frozen prices stop that for
+research. Live paper trading keeps using fresh prices.
+
+Steps, in order (each stops the next one if it fails):
+
+1. **Coverage** (`python -m stocktracker coverage`, every run, both caches,
+   thresholds in `config/coverage.json`, report in `reports/coverage.json`).
+   Hard failures: empty file, duplicate or unordered dates, empty or
+   non-positive prices, a start later than expected (truncated; real new
+   listings are listed in the config), more than 1% of market days missing or
+   more than 3 in a row (against the XIU trading calendar), a one-day move over
+   60% (unadjusted split), a last row older than 6 days. Failures skip freeze,
+   leaderboard, ECHO and the experiments; paper trading carries on.
+2. **Freeze** (`config/requests.json`: freeze = "requested"). Writes
+   `research/prices/<T>.csv` cut before 2025-12-01 (the holdout is not in the
+   files) and `research/MANIFEST.json` with a SHA-256 checksum per file, row
+   counts, first and last dates, the universe checksum and one checksum for the
+   set. Every research command (compare, echo, audit, repro) verifies all of it
+   before reading and stops on any difference. It refuses to run if coverage
+   fails or a manifest already exists; re-freezing means deleting the manifest in
+   a visible commit.
+3. **Audit** (`python -m stocktracker audit`, reports/audit.json), on the
+   frozen prices and the exact folds `model.walk_forward` uses:
+   - label timing: each stock's own entry and exit dates against the trading
+     calendar (a missing row moves a trade by a day);
+   - embargo: for every fold, the latest actual exit date among training rows
+     must be on or before the first test day's close (zero violations), plus
+     how many rows would leak with no embargo;
+   - no labelled trade exits inside the holdout; test blocks do not overlap;
+   - overlapping weekly positions: consecutive weekly signals where the older
+     trade is still open at the newer one's entry (counted, not fixed: the
+     backtest's accounting is unchanged, because changing it would change every
+     headline number; whether to change it is Leon's decision);
+   - live paper logs against git history: each pick committed after the signal
+     day's close and before the entry open; entry and exit dates match the
+     calendar; no stock held twice at once by one model.
+4. **Reproducibility experiments** (`config/requests.json`: repro = "requested";
+   settings in `config/repro.json`). Existing models only (gbm, rf, logreg),
+   weekly-swing, frozen prices, holdout untouched. Everything is compared with
+   one reference run (same data, seed 0):
+   - identical: same data and seed, run again (2 runs per model);
+   - seeds 1 to 4 (gbm and rf; logreg has no seed);
+   - noise: every day's prices times (1 + e*z), e = 1e-8, 1e-6, 1e-4, 2 replicates;
+   - step: at 4 random dates per stock all earlier prices times (1 + e*z), e = 1e-6
+     and 1e-4, 2 replicates (what a dividend re-adjustment does).
+   Measured per run: total return (as backtested, and with positions capped at
+   1/5 of the money), average net return per trade, number of trades, AUC, and
+   against the reference the largest probability difference, the Spearman rank
+   correlation of the scores, and the mean and minimum over weeks of the overlap
+   of the five picks (Jaccard: shared stocks divided by all stocks picked).
+   Rules, fixed now:
+   - The only pass/fail is determinism: "same data, same seed" counts as
+     deterministic if the largest probability difference is at most 1e-9 and the
+     picks are identical every week. (The tolerance is not zero because rf is
+     known to differ by about 3e-16 between identical runs: its trees are added
+     up by threads in varying order.)
+   - Everything else is reported as a spread, not judged. The noise floor of a
+     model is the largest move in its weekly-swing total from the reference
+     under any one source. Later comparisons (the ECHO verdicts) are read
+     against it: a gap smaller than the noise floor of the models involved is
+     "within noise" whatever the interval says.
+   - A run that runs out of time is saved as incomplete and said so.
+
+**Re-running ECHO and the leaderboard.** The first run after the freeze rebuilds
+both on the frozen prices. Rules, models, thresholds and the 98.75% intervals
+are unchanged; the numbers will differ because 11 stocks now have their full
+history.
+
+**The locked holdout stays locked.** Frozen files stop at 2025-11-28. `final-test`
+is not run. Before it ever is, one design question has to be settled: adjusted
+prices are rescaled whenever a later dividend is paid, so frozen pre-holdout
+prices and holdout prices downloaded later sit on slightly different bases at the
+seam (returns across that one day would be off by about a dividend yield).
+
 ## Rest of the tracker
 
 - Weekly paper picks start after each Friday close. Watch the first few.

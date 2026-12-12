@@ -304,3 +304,16 @@ New terms get added here when they first come up.
 - **Confidence interval**: the range the true average plausibly sits in. If the whole range is above zero, the gain probably isn't luck.
 - **Multiple comparisons (Bonferroni)**: the more things you test, the likelier one looks good by pure chance. Bonferroni widens each interval to pay for the number of tests (4 comparisons: 98.75% instead of 95%).
 - **Pre-registration**: writing the test and the pass/fail rule down before seeing results, so you can't pick the story afterwards.
+
+**Data integrity and reproducibility**
+- **Truncated history**: a stock's price file that is shorter than it should be (here: 1 year instead of 8). Everything built on it quietly learns from less data.
+- **Coverage check**: a test that every price file starts when expected, has no missing market days, no empty or negative prices and no absurd one-day jumps.
+- **Checksum (SHA-256)**: a fingerprint of a file's exact bytes. Change a single digit and the fingerprint changes completely, so two files with the same checksum are certainly the same.
+- **Freeze / manifest**: saving the research prices once, with a list (the manifest) of every file's checksum, so later runs can prove they used exactly the same numbers.
+- **Adjusted price**: a past price rescaled for later splits and dividends so returns line up. Yahoo recalculates it on every download, so the last digits drift.
+- **Determinism**: same inputs, same outputs, every time. Random forests are *almost* deterministic: threads add up the trees in a varying order, which changes the last digit.
+- **Random seed**: the number that starts a model's random choices. Same seed, same choices.
+- **Perturbation test**: nudge the input by a tiny, known amount and see whether the output moves. A robust result barely does.
+- **Noise floor**: how much a result moves for reasons unrelated to markets (seeds, rounding, data drift). A gain smaller than the noise floor tells you nothing.
+- **Overlapping positions**: a trade still open when the next batch is bought, so the same money is counted twice for a day. Our weekly 5-day trades do this in any week with a market holiday.
+- **Jaccard overlap**: shared items divided by all items in two lists. 1.0 = the same five stocks, 0 = nothing in common.
