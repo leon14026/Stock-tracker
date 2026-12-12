@@ -217,6 +217,14 @@ recorded, not fixed here; fixing it would change every weekly-swing label.
 The Market Call and research downloads of the same stock agreed to within 4e-7
 (relative), which is the size of Yahoo's drift between downloads.
 
+**The freeze (2026-12-12, checksum 2532a416b9f6).** 48 files, 7.4 MB, last date
+2025-11-28, verified after the round trip through git. The leaderboard, ECHO and
+audit were rebuilt on it. Same code, prices differing from the previous run's
+download by about 1e-7: weekly-swing gbm moved from +168.8% to +226.1%, rf from
++191.8% to +171.0%, logreg from +160.8% to +161.2%; every price-only rule and
+the cached pretrained forecasts did not move. That is the sensitivity the
+experiments below put a size on.
+
 **Finding 2, price drift (handled by the freeze).** Yahoo re-computes adjusted
 prices on every download and the last digits change. Frozen prices stop that for
 research. Live paper trading keeps using fresh prices.
