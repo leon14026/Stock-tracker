@@ -17,6 +17,7 @@
     python -m stocktracker news           press-release sitemaps (polite) + stored headlines
     python -m stocktracker gdelt-history  one-off GDELT daily-file backfill (not the search API)
     python -m stocktracker replay         one funded account from saved scores (not the old backtest)
+    python -m stocktracker study          ECHO vs reversal on that account (does not promote)
     python -m stocktracker build-site     write the static site to site/
     python -m stocktracker demo           offline demo on fake data
 
@@ -30,7 +31,7 @@ import argparse
 import pandas as pd
 
 from . import (audit, backtest, coverage, data, echo, evaluate, features, fingerprint, foundation, freeze,
-               gdelt, marketcall, model, news, paper, replay, repro, site, synthetic)
+               gdelt, marketcall, model, news, paper, replay, repro, site, study, synthetic)
 from . import config as cfg
 
 DISCLAIMER = ("Educational paper-trading output, not financial advice. "
@@ -332,6 +333,17 @@ def cmd_news(a):
             print(f"  {r['seendate'][:8]} {r['ticker']:<10} {sc:+.2f}{' E' if earn else '  '} {r['title'][:90]}")
 
 
+def cmd_study(a):
+    """Compare ECHO-R, ECHO-Rank, GBM and reversal on the funded account.
+
+    Development prices only. Does not run the locked holdout and does not
+    change which model paper trading uses.
+    """
+    s = cfg.load()
+    proj = Project(s, research=True)
+    study.execute(s, proj.bars, proj.market, workers=a.workers)
+
+
 def cmd_replay(a):
     """Replay one funded account from scores already written to disk.
 
@@ -455,6 +467,10 @@ def main(argv=None):
     nw = sub.add_parser("news", help="Harbinger Northwire: read press-release sitemaps (polite) + show stored headlines")
     nw.add_argument("--no-collect", action="store_true", help="only show what is stored")
     nw.set_defaults(fn=cmd_news)
+
+    st = sub.add_parser("study", help="ECHO vs reversal on one funded account (does not promote a model)")
+    st.add_argument("--workers", type=int, default=3)
+    st.set_defaults(fn=cmd_study)
 
     ry = sub.add_parser("replay", help="one funded account from saved scores (does not replace the leaderboard)")
     ry.add_argument("--model", default="gbm_r")

@@ -69,7 +69,8 @@ def first_test_index(dates: pd.DatetimeIndex, min_train_days: int, start_date) -
 
 def walk_forward(data: pd.DataFrame, min_train_days: int = 500, step_days: int = 21,
                  hold_days: int = 1, model_name: str = "gbm",
-                 start_date: pd.Timestamp | None = None, seed: int = 0) -> pd.DataFrame:
+                 start_date: pd.Timestamp | None = None, seed: int = 0,
+                 drop_features: tuple[str, ...] = ()) -> pd.DataFrame:
     """Out-of-sample predictions.
 
     Testing starts after min_train_days of history, or at start_date if given.
@@ -88,7 +89,9 @@ def walk_forward(data: pd.DataFrame, min_train_days: int = 500, step_days: int =
         train = labelled[d < f["train_before"]]
         test = labelled[(d >= f["block_start"]) & (d <= f["block_end"])]
         m = models.make(model_name, seed=seed, hold_days=hold_days)
-        cols = getattr(m, "features", FEATURES)          # ECHO models name their own inputs
+        cols = [c for c in getattr(m, "features", FEATURES) if c not in drop_features]
+        if getattr(m, "features", None) is not None:
+            m.features = cols                         # ECHO models name their own inputs
         y = train[TARGET_RET] if getattr(m, "target", "label") == "return" else train[TARGET]
         m.fit(train[cols], y)
         pred = test[[TARGET, TARGET_RET]].copy()
