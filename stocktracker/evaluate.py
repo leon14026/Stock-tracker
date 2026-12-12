@@ -18,7 +18,7 @@ from typing import Callable
 
 import pandas as pd
 
-from . import backtest, foundation, model, models, trackers
+from . import backtest, fingerprint, foundation, model, models, trackers
 from .config import ROOT
 
 REPORTS = ROOT / "reports"
@@ -52,8 +52,11 @@ def leaderboard(dataset_for: Callable[[int], pd.DataFrame], market: pd.DataFrame
     preds: dict[tuple[str, int], pd.DataFrame] = {}
     coverage: dict[tuple[str, int], float] = {}
     twins: dict[tuple[str, int], pd.DataFrame] = {}
+    prints: dict = {"env": fingerprint.env(), "market": fingerprint.frame(market),
+                    "market_rounded": fingerprint.frame(market, 6), "dataset": {}, "preds": {}}
     for hold in sorted({s.hold_days for s in styles.values()}):
         ds = dataset_for(hold)
+        prints["dataset"][str(hold)] = {"exact": fingerprint.frame(ds), "rounded6": fingerprint.frame(ds, 6)}
         for name in model_names(settings):
             if progress:
                 print(f"  walk-forward: {name:<9} hold {hold}d")
@@ -66,6 +69,7 @@ def leaderboard(dataset_for: Callable[[int], pd.DataFrame], market: pd.DataFrame
                     continue
                 coverage[(name, hold)] = len(p) / full
             preds[(name, hold)] = p
+            prints["preds"][f"{name}|{hold}"] = fingerprint.preds(p)
             if name in models.NEWS_MODELS:
                 # Same base model, same training rows, no news.
                 tw = model.walk_forward(ds, min_train_days=settings["min_train_days"], step_days=step,
@@ -123,7 +127,7 @@ def leaderboard(dataset_for: Callable[[int], pd.DataFrame], market: pd.DataFrame
         }
     return {"generated": datetime.now(timezone.utc).isoformat(timespec="minutes"),
             "cost_pct": settings["cost"] * 100, "rows": rows,
-            "baselines": baselines, "curves": curves}
+            "baselines": baselines, "curves": curves, "fingerprint": prints}
 
 
 def _no_news_twin(twins, name, key, style, settings) -> dict:
