@@ -10,6 +10,8 @@ Market Call.
 **Live scoreboard:** https://leon14026.github.io/Stock-tracker/
 (rebuilt automatically after every TSX close by GitHub Actions)
 
+**[Research paper and replication notes](docs/research/)** — Weekly TSX stock selection, news timing and sensitivity to model choices. The [interactive paper](docs/research/working-paper.html) uses frozen development data. Download the HTML and open it in a browser. The follow-up study asks whether machine learning adds value beyond a simple reversal rule after accounting for overlapping trades.
+
 New to stocks? Read **[LEARN.md](LEARN.md)**. It explains every idea the code
 uses, in order.
 
