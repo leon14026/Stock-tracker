@@ -214,6 +214,12 @@ def test_the_experiment_runs_and_follows_its_own_rules():
     for st in prim["selection"].values():                               # nobody skips on this track
         assert st["periods_traded"] == st["periods"]
     assert r["ci_level_pct"] == 98.75
+    cv = prim["curves"]                                                 # drawn on the site's main chart
+    assert set(cv["series"]) == set(echo.EXPERIMENT)
+    assert len(cv["dates"]) == prim["selection"]["gbm"]["periods"]
+    for n, v in cv["series"].items():
+        assert len(v) == len(cv["dates"])
+        assert v[-1] == pytest.approx(1 + prim["selection"][n]["total_pct"] / 100, abs=1e-3)
 
 
 def test_the_site_shows_the_echo_experiment(tmp_path, monkeypatch):
@@ -231,3 +237,4 @@ def test_the_site_shows_the_echo_experiment(tmp_path, monkeypatch):
     html = site.build(s, {}, out_dir=tmp_path / "site").read_text()
     assert "function renderEcho" in html and "can't tell" in html
     assert '"gbm_rank_peer"' in html and "ECHO experiment" in html
+    assert "function echoSeries" in html and "echo-toggle" in html and '"curves"' in html

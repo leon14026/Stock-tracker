@@ -203,6 +203,13 @@ const COLORS = { gbm: css('--series-1'), rf: css('--series-2'), logreg: css('--s
   kronos: css('--series-6'), chronos: css('--series-8'), hn: css('--series-3'), hn_sun: '#a05195',
   'buy-all': css('--text-faint'), 'XIU (hold)': css('--text-primary') };
 Object.keys(D.trackers || {}).forEach((t, i) => COLORS[`${t} (hold)`] = ['#7a7a7a', '#3d3d3d'][i % 2]);
+// ECHO lines: brown = predicts the return, cyan = predicts the rank; the darker pair adds peer information.
+const ECHO_CONTROL = 'gbm (never skips)';
+const ECHO_VARIANTS = ['gbm_r', 'gbm_r_peer', 'gbm_rank', 'gbm_rank_peer'];
+const ECHO_LINES = [ECHO_CONTROL, ...ECHO_VARIANTS];
+Object.assign(COLORS, { [ECHO_CONTROL]: css('--series-1'), gbm_r: '#b5835a', gbm_r_peer: '#7a4a2a',
+  gbm_rank: '#3cc3d6', gbm_rank_peer: '#0a7284' });
+let showEcho = true;
 COLORS['XIU (same days)'] = css('--text-primary');
 Object.keys(D.trackers || {}).forEach((t, i) => COLORS[`${t} (same days)`] = ['#7a7a7a', '#3d3d3d'][i % 2]);
 const ALL = [...D.models, ...(D.fm || []), ...(D.nm || [])];
@@ -252,7 +259,7 @@ function lineChart(id, dates, series, order) {
   const ds = order.filter(k => series[k]).map(k => ({
     label: k, data: series[k], borderColor: COLORS[k] || '#999', backgroundColor: COLORS[k] || '#999',
     borderWidth: k === 'XIU (hold)' || k === 'XIU (same days)' || k === D.featured ? 2.5 : 2,
-    borderDash: NM(k) ? [12, 4] : RULE(k) ? [5, 4] : k === 'buy-all' ? [2, 3] : (k.endsWith(' (hold)') && k !== 'XIU (hold)') || (k.endsWith(' (same days)') && k !== 'XIU (same days)') ? [8, 3, 2, 3] : [],
+    borderDash: k === ECHO_CONTROL ? [3, 3] : k.endsWith('_peer') ? [6, 2] : NM(k) ? [12, 4] : RULE(k) ? [5, 4] : k === 'buy-all' ? [2, 3] : (k.endsWith(' (hold)') && k !== 'XIU (hold)') || (k.endsWith(' (same days)') && k !== 'XIU (same days)') ? [8, 3, 2, 3] : [],
     spanGaps: false,
     pointRadius: 0, pointHoverRadius: 5, tension: 0 }));
   charts[id] = new Chart(document.getElementById(id), {
@@ -319,6 +326,24 @@ function dayTable(s, rows, bn) {
     <table><thead><tr><th>Strategy</th>${head}</tr></thead><tbody>${body}${base}</tbody></table></div>`;
 }
 
+// Lines for the ECHO experiment on the main backtest chart, lined up with its dates.
+function echoSeries(dates) {
+  const st = D.echo && D.echo.styles[style];
+  if (!st || !st.curves) return null;
+  const at = Object.fromEntries(st.curves.dates.map((d, i) => [d, i]));
+  const out = {};
+  Object.entries(st.curves.series).forEach(([m, v]) =>
+    out[m === 'gbm' ? ECHO_CONTROL : m] = dates.map(d => at[d] == null ? null : v[at[d]]));
+  return out;
+}
+
+function echoToggle() {
+  if (!echoSeries([])) return '';
+  return `<label class="chart-note" style="display:flex;gap:8px;align-items:center;margin:0 0 6px">
+      <input type="checkbox" id="echo-toggle" ${showEcho ? 'checked' : ''}> Show the ECHO experiment models</label>` +
+    (showEcho ? `<p class="chart-note">ECHO lines: brown models predict the size of the return, cyan models predict the rank, and the darker, dashed ones also see industry peers. They come from the ECHO stock-picking test (always the top picks, equal money, never skips), so compare them with <b>${ECHO_CONTROL}</b>, plain gbm judged the same way. The solid gbm line skips weeks when nothing clears its 0.5 bar, so it is not like for like. Results: see the ECHO section below.</p>` : '');
+}
+
 function boardHTML(res, id, label) {
   const base = res.baselines[style];
   const rows = res.rows.filter(r => r.style === style).sort((a, b) => b.avg_net_pct - a.avg_net_pct);
@@ -329,6 +354,7 @@ function boardHTML(res, id, label) {
                    base.xiu_total_pct, label, bestEdge && { model: bestEdge.model, edge: bestEdge.edge_vs_buy_all });
   html += `<div class="panel"><p class="chart-title">Growth of $1 · ${style}</p>
     <p class="chart-note">${base.start} to ${base.end} · ${base.description} · out-of-sample, after costs · dashed = rules and baselines</p>
+    ${id === 'c-bt' ? echoToggle() : ''}
     <div class="chart-box"><canvas id="${id}"></canvas></div></div>`;
   html += `<div class="panel scroll"><table><thead><tr><th>Strategy</th><th>Trades</th><th>Win rate</th><th>Avg / trade</th><th>Edge vs buy-all</th><th>Total</th><th>Max DD</th><th>AUC</th></tr></thead><tbody>
     ${rows.map(r => `<tr><td>${name(r.model, r.coverage)}</td><td>${r.trades}</td>
@@ -351,7 +377,10 @@ function renderBoard() {
   if (!lb || !lb.baselines[style]) { el.innerHTML = `<div class="empty">Leaderboard not built yet.</div>`; return; }
   el.innerHTML = boardHTML(lb, 'c-bt', 'ML model (backtest)');
   const c = lb.curves[style];
-  lineChart('c-bt', c.dates, c.series, [...ALL, ...BENCH]);
+  const es = showEcho ? echoSeries(c.dates) : null;
+  lineChart('c-bt', c.dates, es ? { ...c.series, ...es } : c.series, [...ALL, ...(es ? ECHO_LINES : []), ...BENCH]);
+  const tg = document.getElementById('echo-toggle');
+  if (tg) tg.onchange = () => { showEcho = tg.checked; renderBoard(); };
 }
 
 function renderFinal() {

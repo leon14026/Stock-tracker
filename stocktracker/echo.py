@@ -164,10 +164,16 @@ def run(dataset_for: Callable[[int], pd.DataFrame], settings: dict,
             c["verdict"] = verdict(diff) if style.name == PRIMARY_STYLE else "exploratory"
             comps.append(c)
         dates = series["gbm"].index
+        # Growth of $1 on the selection track, for the site's main chart. Drawing
+        # only; no rule or verdict depends on it.
+        curves = {"dates": [str(x.date()) for x in dates],
+                  "series": {n: [_r(v) for v in (1 + series[n]).cumprod().reindex(dates).ffill()]
+                             for n in EXPERIMENT}}
         out_styles[style.name] = {
             "description": style.describe(), "primary": style.name == PRIMARY_STYLE,
             "start": str(dates[0].date()), "end": str(dates[-1].date()),
-            "buy_all": base, "selection": selection, "trading": trading, "comparisons": comps}
+            "buy_all": base, "selection": selection, "trading": trading, "comparisons": comps,
+            "curves": curves}
     return {"generated": datetime.now(timezone.utc).isoformat(timespec="minutes"),
             "primary_style": PRIMARY_STYLE, "ci_level_pct": round((1 - ALPHA) * 100, 2),
             "block_periods": BLOCK, "cost_pct": settings["cost"] * 100,
