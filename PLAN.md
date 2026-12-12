@@ -170,6 +170,24 @@ per-stock response curves, graph networks.
 Run: `python -m stocktracker echo` (writes `reports/echo_experiment.json`; the
 Friday workflow run does it after the leaderboard).
 
+Notes added after the first results (the rules above are unchanged):
+
+- 2026-12-12, reproducibility. Five runs of identical code gave different
+  numbers (gbm_r total +322% to +464%, gbm +174% to +224%). So far the cause is
+  the price data: Yahoo's adjusted prices differ slightly between downloads
+  (dates, row counts and volumes identical; adjusted closes differ for 47 of 48
+  tickers at six decimals), and the gbm family reacts strongly to tiny input
+  changes. Verdicts: no PASS in any run; "can't tell" on all four comparisons in
+  four runs, and "peers help the return model" came out WORSE in one run. The
+  runs share the same history, so they are not five independent tests; the
+  bootstrap interval stays the measure of uncertainty. Run-to-run noise (about
+  70 points of total return) is as large as most gaps between the models.
+  Fix pending Leon's decision (freeze the research prices; average over seeds).
+- 2026-12-12, display. At Leon's request the five models are drawn on the
+  backtest chart and listed in a separate, labelled ECHO block of the backtest
+  table, for comparison only. They are not leaderboard contenders and still do
+  not paper-trade.
+
 ## Rest of the tracker
 
 - Weekly paper picks start after each Friday close. Watch the first few.
