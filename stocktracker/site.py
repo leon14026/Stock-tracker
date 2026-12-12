@@ -96,6 +96,10 @@ TEMPLATE = r"""<!DOCTYPE html>
   .card .n { color: var(--text-secondary); font-size: 14px; margin-top: 4px; }
   .panel { background: var(--surface-1); border: 1px solid var(--line); border-radius: 12px; padding: 18px; margin-bottom: 14px; }
   .chart-box { position: relative; height: 340px; }
+  .toggles { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+  .tgl { font: 12px/1 var(--mono); padding: 6px 9px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-1); color: var(--text-secondary); cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+  .tgl[aria-pressed="false"] { opacity: .4; text-decoration: line-through; }
+  .tgl.ctl { background: transparent; font-weight: 600; }
   .chart-title { font-weight: 600; margin: 0 0 2px; }
   .chart-note { color: var(--text-faint); font-size: 13px; margin: 0 0 12px; }
   table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
@@ -209,7 +213,6 @@ const ECHO_VARIANTS = ['gbm_r', 'gbm_r_peer', 'gbm_rank', 'gbm_rank_peer'];
 const ECHO_LINES = [ECHO_CONTROL, ...ECHO_VARIANTS];
 Object.assign(COLORS, { [ECHO_CONTROL]: css('--series-1'), gbm_r: '#b5835a', gbm_r_peer: '#7a4a2a',
   gbm_rank: '#3cc3d6', gbm_rank_peer: '#0a7284' });
-let showEcho = true;
 COLORS['XIU (same days)'] = css('--text-primary');
 Object.keys(D.trackers || {}).forEach((t, i) => COLORS[`${t} (same days)`] = ['#7a7a7a', '#3d3d3d'][i % 2]);
 const ALL = [...D.models, ...(D.fm || []), ...(D.nm || [])];
@@ -254,10 +257,32 @@ function tabs() {
   });
 }
 
+// Lines the viewer has switched off, per chart; kept when the style tab changes.
+const hid = {};
+function drawToggles(id) {
+  const box = document.getElementById('tg-' + id), ch = charts[id];
+  if (!box || !ch) return;
+  const off = hid[id], ds = ch.data.datasets;
+  const line = d => `<svg width="22" height="8" aria-hidden="true"><line x1="0" y1="4" x2="22" y2="4" stroke="${d.borderColor}" stroke-width="2.5" stroke-dasharray="${(d.borderDash || []).join(' ')}"/></svg>`;
+  box.innerHTML = ds.map((d, i) => `<button class="tgl" data-i="${i}" aria-pressed="${!off.has(d.label)}" title="Click to show or hide this line">${line(d)}${d.label}</button>`).join('') +
+    `<button class="tgl ctl" data-do="all">All</button><button class="tgl ctl" data-do="none">None</button>` +
+    (ds.some(d => ECHO_LINES.includes(d.label)) ? `<button class="tgl ctl" data-do="echo">ECHO only</button>` : '');
+  box.onclick = e => {
+    const b = e.target.closest && e.target.closest('button');
+    if (!b) return;
+    const show = (i, v) => { ch.setDatasetVisibility(i, v); v ? off.delete(ds[i].label) : off.add(ds[i].label); };
+    if (b.dataset.i != null) show(+b.dataset.i, off.has(ds[+b.dataset.i].label));
+    else ds.forEach((d, i) => show(i, b.dataset.do === 'all' || (b.dataset.do === 'echo' && ECHO_LINES.includes(d.label))));
+    ch.update();
+    drawToggles(id);
+  };
+}
+
 function lineChart(id, dates, series, order) {
   if (charts[id]) charts[id].destroy();
+  const off = hid[id] || (hid[id] = new Set());
   const ds = order.filter(k => series[k]).map(k => ({
-    label: k, data: series[k], borderColor: COLORS[k] || '#999', backgroundColor: COLORS[k] || '#999',
+    label: k, hidden: off.has(k), data: series[k], borderColor: COLORS[k] || '#999', backgroundColor: COLORS[k] || '#999',
     borderWidth: k === 'XIU (hold)' || k === 'XIU (same days)' || k === D.featured ? 2.5 : 2,
     borderDash: k === ECHO_CONTROL ? [3, 3] : k.endsWith('_peer') ? [6, 2] : NM(k) ? [12, 4] : RULE(k) ? [5, 4] : k === 'buy-all' ? [2, 3] : (k.endsWith(' (hold)') && k !== 'XIU (hold)') || (k.endsWith(' (same days)') && k !== 'XIU (same days)') ? [8, 3, 2, 3] : [],
     spanGaps: false,
@@ -269,9 +294,10 @@ function lineChart(id, dates, series, order) {
       scales: { x: { ticks: { maxTicksLimit: 7, color: css('--text-faint') }, grid: { display: false } },
                 y: { ticks: { color: css('--text-faint'), callback: v => pct((v - 1) * 100, 0) },
                      grid: { color: css('--line') } } },
-      plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, boxHeight: 2, color: css('--text-secondary') } },
+      plugins: { legend: { display: false },
         tooltip: { itemSort: (a, b) => b.raw - a.raw,
           callbacks: { label: c => ` ${c.dataset.label}: ${pct((c.raw - 1) * 100)}` } } } } });
+  drawToggles(id);
 }
 
 const card = (k, v, n) => `<div class="card"><div class="k">${k}</div><div class="v ${cls(v.raw)}">${v.text}</div><div class="n">${n}</div></div>`;
@@ -298,7 +324,7 @@ function renderLive() {
   const best = rows.filter(r => D.ml.includes(r.model)).sort((a, b) => b.total_pct - a.total_pct)[0];
   html += cards(best && { model: best.model, total: best.total_pct }, undefined, s.xiu_total_pct, 'ML model (live)');
   html += `<div class="panel"><p class="chart-title">Growth of $1, paper trades</p>
-    <p class="chart-note">${s.start} to ${s.end} · after costs · hover for values</p><div class="chart-box"><canvas id="c-live"></canvas></div></div>`;
+    <p class="chart-note">${s.start} to ${s.end} · after costs · hover for values</p><div class="toggles" id="tg-c-live"></div><div class="chart-box"><canvas id="c-live"></canvas></div></div>`;
   html += `<div class="panel scroll"><table><thead><tr><th>Strategy</th><th>Trades</th><th>Win rate</th><th>Avg / trade</th><th>Total</th></tr></thead><tbody>
     ${rows.map(r => `<tr><td>${name(r.model, r.coverage)}</td><td>${r.trades}</td>
       <td>${(r.win_rate * 100).toFixed(1)}%</td><td class="${cls(r.avg_net_pct)}">${pct(r.avg_net_pct, 3)}</td><td class="${cls(r.total_pct)}">${pct(r.total_pct)}</td></tr>`).join('')}
@@ -337,11 +363,29 @@ function echoSeries(dates) {
   return out;
 }
 
-function echoToggle() {
+function echoNote() {
   if (!echoSeries([])) return '';
-  return `<label class="chart-note" style="display:flex;gap:8px;align-items:center;margin:0 0 6px">
-      <input type="checkbox" id="echo-toggle" ${showEcho ? 'checked' : ''}> Show the ECHO experiment models</label>` +
-    (showEcho ? `<p class="chart-note">ECHO lines: brown models predict the size of the return, cyan models predict the rank, and the darker, dashed ones also see industry peers. They come from the ECHO stock-picking test (always the top picks, equal money, never skips), so compare them with <b>${ECHO_CONTROL}</b>, plain gbm judged the same way. The solid gbm line skips weeks when nothing clears its 0.5 bar, so it is not like for like. Results: see the ECHO section below.</p>` : '');
+  return `<p class="chart-note">ECHO lines: brown models predict the size of the return, cyan models predict the rank, and the darker, dashed ones also see industry peers. They come from the ECHO stock-picking test (always the top picks, equal money, never skips), so compare them with <b>${ECHO_CONTROL}</b>, plain gbm judged the same way. The solid gbm line skips weeks when nothing clears its 0.5 bar, so it is not like for like. Results: see the ECHO section below.</p>`;
+}
+
+// ECHO rows for the table under the chart. Same columns as the other rows, but a different test, so they sit in their own block.
+function echoRows() {
+  const st = D.echo && D.echo.styles[style];
+  if (!st) return '';
+  const per = style === 'daily' ? 'day' : 'week';
+  const row = m => {
+    const r = st.selection[m];
+    if (!r) return '';
+    const label = m === 'gbm' ? ECHO_CONTROL : m;
+    const avg = r.avg_net_pct ?? r.mean_period_pct, edge = avg - st.buy_all.mean_period_pct;
+    const who = m === 'gbm' ? `${sw(label)}${label}<span class="desc">Plain gbm, judged the ECHO way: always takes the top picks (the control)</span>` : name(m);
+    return `<tr><td>${who}</td><td>${r.trades ?? '–'}</td>
+      <td>${r.win_rate == null ? '–' : (r.win_rate * 100).toFixed(1) + '%'}</td><td class="${cls(avg)}">${pct(avg, 3)}</td>
+      <td class="${cls(edge)}">${pct(edge, 3)}</td><td class="${cls(r.total_pct)}">${pct(r.total_pct, 1)}</td>
+      <td>${pct(r.max_dd_pct, 1)}</td><td>${r.auc == null ? '–' : r.auc.toFixed(3)}</td></tr>`;
+  };
+  return `<tr class="base"><td colspan="8"><b>ECHO experiment</b> · always the top picks, equal money, never skips a ${per}. Compare these with ${ECHO_CONTROL}, not with the rows above.</td></tr>` +
+    ECHO_LINES.map(m => row(m === ECHO_CONTROL ? 'gbm' : m)).join('');
 }
 
 function boardHTML(res, id, label) {
@@ -354,13 +398,15 @@ function boardHTML(res, id, label) {
                    base.xiu_total_pct, label, bestEdge && { model: bestEdge.model, edge: bestEdge.edge_vs_buy_all });
   html += `<div class="panel"><p class="chart-title">Growth of $1 · ${style}</p>
     <p class="chart-note">${base.start} to ${base.end} · ${base.description} · out-of-sample, after costs · dashed = rules and baselines</p>
-    ${id === 'c-bt' ? echoToggle() : ''}
+    ${id === 'c-bt' ? echoNote() : ''}
+    <div class="toggles" id="tg-${id}"></div>
     <div class="chart-box"><canvas id="${id}"></canvas></div></div>`;
   html += `<div class="panel scroll"><table><thead><tr><th>Strategy</th><th>Trades</th><th>Win rate</th><th>Avg / trade</th><th>Edge vs buy-all</th><th>Total</th><th>Max DD</th><th>AUC</th></tr></thead><tbody>
     ${rows.map(r => `<tr><td>${name(r.model, r.coverage)}</td><td>${r.trades}</td>
       <td>${r.win_rate == null ? '–' : (r.win_rate * 100).toFixed(1) + '%'}</td><td class="${cls(r.avg_net_pct)}">${pct(r.avg_net_pct, 3)}</td>
       <td class="${cls(r.edge_vs_buy_all)}">${pct(r.edge_vs_buy_all, 3)}</td><td class="${cls(r.total_pct)}">${pct(r.total_pct, 1)}</td>
       <td>${pct(r.max_dd_pct, 1)}</td><td>${r.auc == null ? '–' : r.auc.toFixed(3)}</td></tr>`).join('')}
+    ${id === 'c-bt' ? echoRows() : ''}
     <tr class="base"><td>buy-all</td><td>–</td><td>–</td><td class="${cls(base.buy_all_avg_net_pct)}">${pct(base.buy_all_avg_net_pct, 3)}</td><td>–</td><td class="${cls(base.buy_all_total_pct)}">${pct(base.buy_all_total_pct, 1)}</td><td>–</td><td>–</td></tr>
     <tr class="base"><td>XIU (hold)</td><td>–</td><td>–</td><td>–</td><td>–</td><td class="${cls(base.xiu_total_pct)}">${pct(base.xiu_total_pct, 1)}</td><td>–</td><td>–</td></tr>
     ${Object.entries(base.trackers_total_pct || {}).map(([t, v]) => `<tr class="base"><td>${sw(t + ' (hold)')}${t} (hold)<span class="desc">real AI-run fund</span></td><td>–</td><td>–</td><td>–</td><td>–</td><td class="${cls(v)}">${pct(v, 1)}</td><td>–</td><td>–</td></tr>`).join('')}
@@ -377,10 +423,8 @@ function renderBoard() {
   if (!lb || !lb.baselines[style]) { el.innerHTML = `<div class="empty">Leaderboard not built yet.</div>`; return; }
   el.innerHTML = boardHTML(lb, 'c-bt', 'ML model (backtest)');
   const c = lb.curves[style];
-  const es = showEcho ? echoSeries(c.dates) : null;
+  const es = echoSeries(c.dates);
   lineChart('c-bt', c.dates, es ? { ...c.series, ...es } : c.series, [...ALL, ...(es ? ECHO_LINES : []), ...BENCH]);
-  const tg = document.getElementById('echo-toggle');
-  if (tg) tg.onchange = () => { showEcho = tg.checked; renderBoard(); };
 }
 
 function renderFinal() {

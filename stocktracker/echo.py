@@ -114,6 +114,8 @@ def _track(preds, style, settings, bar) -> tuple[dict, pd.Series, pd.Series]:
                                  weekly=style.weekly, cap=True)
     period = table["model"]
     stats = {"mean_period_pct": _r(period.mean() * 100, 4), "total_pct": _r(ms["total_return_%"], 2),
+             "trades": ms["trades"], "win_rate": _r(ms["win_rate"], 4),
+             "avg_net_pct": _r(ms["avg_net_per_trade_%"], 4),
              "sharpe": _r(ms["sharpe"], 2), "max_dd_pct": _r(ms["max_drawdown_%"], 2),
              "turnover": _r(turnover(preds, style.top_n, bar, style.weekly), 3),
              "periods": int(len(period)), "periods_traded": ms["periods_traded"],

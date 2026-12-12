@@ -213,6 +213,8 @@ def test_the_experiment_runs_and_follows_its_own_rules():
     assert {c["verdict"] for c in r["styles"]["daily"]["comparisons"]} == {"exploratory"}
     for st in prim["selection"].values():                               # nobody skips on this track
         assert st["periods_traded"] == st["periods"]
+        assert st["trades"] == st["periods"] * 5 and 0 < st["win_rate"] < 1       # five picks every week
+        assert st["avg_net_pct"] == pytest.approx(st["mean_period_pct"], abs=1e-3)  # equal money, so the same average
     assert r["ci_level_pct"] == 98.75
     cv = prim["curves"]                                                 # drawn on the site's main chart
     assert set(cv["series"]) == set(echo.EXPERIMENT)
@@ -237,4 +239,5 @@ def test_the_site_shows_the_echo_experiment(tmp_path, monkeypatch):
     html = site.build(s, {}, out_dir=tmp_path / "site").read_text()
     assert "function renderEcho" in html and "can't tell" in html
     assert '"gbm_rank_peer"' in html and "ECHO experiment" in html
-    assert "function echoSeries" in html and "echo-toggle" in html and '"curves"' in html
+    assert "function echoSeries" in html and "function echoRows" in html and '"curves"' in html
+    assert "function drawToggles" in html and 'id="tg-${id}"' in html     # a chip per chart line
