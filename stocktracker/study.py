@@ -30,7 +30,12 @@ from .features import TARGET, TARGET_RET
 
 MODELS = ("gbm", "gbm_r", "gbm_rank", "reversal")
 PRIMARY = ("gbm_r", "reversal")
-SEEDS = (0, 1, 2, 3, 4)
+# GBM keeps five seeds because those fits were already running or saved.
+# ECHO-R and ECHO-Rank use seed 0 only. That cut was made on 2026-12-13
+# because each extra fit takes about two hours, and no ECHO score had been
+# read yet. The price nudges were dropped at the same time.
+GBM_SEEDS = (0, 1, 2, 3, 4)
+SEEDS = GBM_SEEDS
 COSTS = (0.001, 0.002, 0.003)
 PRIMARY_COST = 0.001
 BLOCK = 4
@@ -38,16 +43,14 @@ N_BOOT = 5000
 BOOT_SEED = 0
 ALPHA = 0.05
 ABLATION = ("ret_1d", "rank_ret_1d")
-# Largest nudge from the reproducibility study. That is the level that moved
-# the boosted classifier the most, so it is the stress used here.
-PERTURB = (("noise", 1e-4, 2), ("step", 1e-4, 1))
+PERTURB = ()
 PREDS = ROOT / "reports" / "replay" / "predictions"
 OUT = ROOT / "reports" / "replay" / "study"
 
 PROTOCOL = {
     "models": MODELS,
     "primary": PRIMARY,
-    "seeds": SEEDS,
+    "seeds": {"gbm": GBM_SEEDS, "gbm_r": (0,), "gbm_rank": (0,), "reversal": (0,)},
     "costs": COSTS,
     "primary_cost": PRIMARY_COST,
     "bootstrap": {"block_weeks": BLOCK, "draws": N_BOOT, "seed": BOOT_SEED, "alpha": ALPHA},
@@ -208,24 +211,23 @@ def fit_job(job: dict) -> str:
     return str(path)
 
 
+def _seeds_for(name: str) -> tuple[int, ...]:
+    if name == "gbm":
+        return GBM_SEEDS
+    return (0,)
+
+
 def jobs(directory: Path | None = None) -> list[dict]:
-    """Every fit the protocol asks for. Reversal is deterministic, so one seed."""
+    """Fits still in the reduced grid. Reversal is one deterministic pass."""
     directory = directory or PREDS
     out = []
     for name in MODELS:
-        seeds = (0,) if name == "reversal" else SEEDS
-        for seed in seeds:
+        for seed in _seeds_for(name):
             out.append({"model": name, "seed": seed, "drop": (), "perturb": None,
                         "path": str(directory / f"{name}-s{seed}.csv.gz")})
     for name in ("gbm_r", "gbm_rank"):
         out.append({"model": name, "seed": 0, "drop": ABLATION, "perturb": None,
                     "path": str(directory / f"{name}-s0-ablate.csv.gz")})
-    for kind, eps, reps in PERTURB:
-        for rep in range(reps):
-            for name in ("gbm_r", "gbm_rank", "reversal"):
-                tag = f"{kind}-{eps:.0e}-r{rep}"
-                out.append({"model": name, "seed": 0, "drop": (), "perturb": (kind, eps, rep),
-                            "path": str(directory / f"{name}-s0-{tag}.csv.gz")})
     return out
 
 
@@ -261,7 +263,7 @@ def build(settings, bars, market, directory: Path | None = None) -> dict:
     accounts = _account_bundle(primary_paths, bars, market, settings)
     extras: dict = {"seeds": {}, "ensemble": {}, "costs": {}, "ablation": {}, "perturbation_jaccard": []}
     for name in MODELS:
-        seeds = (0,) if name == "reversal" else SEEDS
+        seeds = _seeds_for(name)
         frames, totals = [], []
         for seed in seeds:
             frame = _load_preds(directory / f"{name}-s{seed}.csv.gz")

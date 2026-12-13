@@ -84,11 +84,11 @@ def test_drop_features_is_what_the_model_is_fit_on(monkeypatch):
     assert seen["cols"] == ["ret_5d"]
 
 
-def test_the_job_list_covers_seeds_ablation_and_perturbations():
+def test_the_job_list_is_the_reduced_grid():
     paths = [j["path"] for j in study.jobs()]
-    assert any(p.endswith("gbm_r-s4.csv.gz") for p in paths)
-    assert any(p.endswith("reversal-s0.csv.gz") for p in paths)
-    assert not any(p.endswith("reversal-s1.csv.gz") for p in paths)
-    assert any("ablate" in p and "gbm_rank" in p for p in paths)
-    assert any("noise-1e-04" in p and "gbm_r" in p for p in paths)
+    assert any(p.endswith("gbm-s4.csv.gz") for p in paths)
+    assert any(p.endswith("gbm_r-s0.csv.gz") for p in paths)
+    assert not any(p.endswith("gbm_r-s1.csv.gz") for p in paths)
+    assert any(p.endswith("gbm_rank-s0-ablate.csv.gz") for p in paths)
+    assert not any("noise" in p for p in paths)
     assert study.PROTOCOL["promoted"] is False
