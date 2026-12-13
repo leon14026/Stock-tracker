@@ -337,6 +337,7 @@ def cmd_news(a):
 def cmd_robustness(a):
     """Judge the saved comparison. Does not change paper trading or open the holdout."""
     s = cfg.load()
+    study.require_frozen(s)
     proj = Project(s, research=True)
     judged = robustness.from_saved(s, proj.bars, proj.market)
     print(judged["decision"])
@@ -353,6 +354,7 @@ def cmd_study(a):
     change which model paper trading uses.
     """
     s = cfg.load()
+    study.require_frozen(s)
     proj = Project(s, research=True)
     study.execute(s, proj.bars, proj.market, workers=a.workers)
 
@@ -363,13 +365,14 @@ def cmd_replay(a):
     This does not train a model and does not rewrite the leaderboard or the
     ECHO report. Those stay on the old overlapping-week backtest.
     """
+    s = cfg.load()
+    study.require_frozen(s)
     path = cfg.ROOT / "reports" / "replay" / "predictions" / f"{a.model}.csv.gz"
     if not path.exists():
         print(f"No scores at {path}. The funded replay does not train. "
               "Write timestamped predictions there first.")
         return
-    preds = pd.read_csv(path, parse_dates=["Date"]).set_index(["Date", "ticker"]).sort_index()
-    s = cfg.load()
+    preds = study.validate_prediction_file(path)
     proj = Project(s, research=True)
     style = _style(s, a.style)
     result = replay.replay(preds, proj.bars, proj.market, hold_days=style.hold_days, top_n=style.top_n,

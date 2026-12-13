@@ -130,7 +130,8 @@ def plan(preds: pd.DataFrame, calendar: pd.DatetimeIndex, hold_days: int, top_n:
     return accepted, rejected
 
 
-def _resolve(picks: list[str], signal, entry, planned_exit, bars, calendar) -> list[dict]:
+def _resolve(picks: list[str], signal, entry, planned_exit, bars, calendar,
+            holdout_start=None) -> list[dict]:
     rows = []
     for rank, ticker in enumerate(picks, start=1):
         entry_px = _px(bars, ticker, entry, "Open")
@@ -145,12 +146,18 @@ def _resolve(picks: list[str], signal, entry, planned_exit, bars, calendar) -> l
         exit_date, exit_px = None, None
         i0 = int(calendar.searchsorted(planned_exit))
         for day in calendar[i0:]:
+            if holdout_start is not None and day >= holdout_start:
+                break
             px = _px(bars, ticker, day, "Close")
             if px is not None:
                 exit_date, exit_px = day, px
                 break
         if exit_date is None:
-            base["note"] = "no exit close on or after the planned exit"
+            # The open was real. Do not relabel that name as if it was never entered.
+            base["status"] = "unresolved_exit"
+            base["note"] = ("no exit close before the locked holdout"
+                            if holdout_start is not None else
+                            "no exit close on or after the planned exit")
             rows.append(base)
             continue
         base.update(exit=exit_date, exit_px=exit_px, status="pending")
@@ -211,19 +218,22 @@ def _mark_book(fills: list[dict], calendar: pd.DatetimeIndex, capital: float, co
             raise ReplayError(f"exposure exceeded equity on {day.date()}")
         rows.append({"date": day, "cash": cash, "position_value": position_value, "equity": equity})
     daily = pd.DataFrame(rows).set_index("date")
-    peak = daily["equity"].cummax()
+    # The account starts at `capital`, so a loss on the first session is a
+    # drawdown from that cash, not from a peak that begins after the loss.
+    peak = daily["equity"].cummax().clip(lower=float(capital))
     daily["drawdown"] = daily["equity"] / peak - 1
     daily["exposure"] = daily["position_value"] / daily["equity"]
     daily["idle_cash"] = daily["cash"] / daily["equity"]
     return daily
 
 
-def _book(accepted, bars, calendar, capital, cost, picks_of):
+def _book(accepted, bars, calendar, capital, cost, picks_of, holdout_start=None):
     """picks_of(signal_row) -> (list of tickers, slot count)."""
     fills = []
     for sig in accepted:
         names, _slots = picks_of(sig)
-        resolved = _resolve(names, sig["signal"], sig["entry"], sig["planned_exit"], bars, calendar)
+        resolved = _resolve(names, sig["signal"], sig["entry"], sig["planned_exit"], bars, calendar,
+                            holdout_start)
         for row in resolved:
             row["_bars"] = bars
             row["_slots"] = _slots
@@ -329,13 +339,14 @@ def replay(preds: pd.DataFrame, bars: dict, market: pd.DataFrame, *,
         names = select(day, len(day), score)
         return names, max(len(names), 1)
 
-    fills, daily = _book(accepted, bars, calendar, capital, cost, model_picks)
-    u_fills, u_daily = _book(accepted, bars, calendar, capital, cost, universe_picks)
+    fills, daily = _book(accepted, bars, calendar, capital, cost, model_picks, holdout_start)
+    u_fills, u_daily = _book(accepted, bars, calendar, capital, cost, universe_picks, holdout_start)
     stats = _stats(daily, capital, fills, accepted)
     stats.update({"cost": cost, "hold_days": hold_days, "top_n": top_n,
                   "signals": len(accepted) + len(rejected), "accepted": len(accepted),
                   "rejected": len(rejected),
-                  "unfilled": sum(1 for f in fills if f["status"] != "filled")})
+                  "unfilled": sum(1 for f in fills if f["status"] == "unfilled"),
+                  "unresolved_exits": sum(1 for f in fills if f["status"] == "unresolved_exit")})
     ledger = pd.DataFrame(fills)
     signals = pd.DataFrame([{**s, "picks": ",".join(s["picks"]) if isinstance(s["picks"], list) else s["picks"]}
                             for s in accepted + rejected])

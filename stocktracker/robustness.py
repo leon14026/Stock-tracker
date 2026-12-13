@@ -91,6 +91,25 @@ def survivorship(tickers: list[str]) -> dict:
                      "set is tilted toward survivors. That is not corrected here.")}
 
 
+def _ci(values) -> tuple[float | None, float | None]:
+    lo, hi = echo.block_bootstrap_ci(np.asarray(values, dtype=float), block=study.BLOCK,
+                                     n_boot=study.N_BOOT, alpha=study.ALPHA, seed=study.BOOT_SEED)
+    return (None if np.isnan(lo) else float(lo), None if np.isnan(hi) else float(hi))
+
+
+def half_intervals(diff: pd.Series) -> dict:
+    """A separate 95% moving-block interval for each chronological half."""
+    d = diff.dropna()
+    half = len(d) // 2
+    out = {}
+    for label, part in (("first_half", d.iloc[:half]), ("second_half", d.iloc[half:])):
+        lo, hi = _ci(part.to_numpy()) if len(part) else (None, None)
+        out[label] = {"weeks": int(len(part)),
+                      "mean": None if len(part) == 0 else float(part.mean()),
+                      "ci_lo": lo, "ci_hi": hi}
+    return out
+
+
 def uncertainty(diff: pd.Series) -> dict:
     d = diff.dropna()
     blocks = {}
@@ -128,9 +147,10 @@ def recommend(report: dict, weeks_diff: pd.Series, ledger: pd.DataFrame,
     lo = primary.get("ci_lo")
     if lo is None or lo <= 0:
         fail("The primary interval for ECHO-R minus reversal includes zero or worse.")
-    if not (primary.get("first_half") is not None and primary["first_half"] > 0
-            and primary.get("second_half") is not None and primary["second_half"] > 0):
-        fail("ECHO-R is not ahead of reversal in both halves of the development period.")
+    halves = half_intervals(weeks_diff)
+    for label, part in halves.items():
+        if part["ci_lo"] is None or part["ci_lo"] <= 0:
+            fail(f"The {label.replace('_', ' ')} interval is not entirely above zero.")
 
     band = uncertainty(weeks_diff)
     for block, ci in band["blocks"].items():
@@ -146,8 +166,11 @@ def recommend(report: dict, weeks_diff: pd.Series, ledger: pd.DataFrame,
     if hi_cost is None or rev_hi is None or hi_cost <= rev_hi:
         fail("ECHO-R is not ahead of reversal at 30 basis points.")
 
-    if rev_total is None or not seeds or any(row.get("total_return") is None or row["total_return"] <= rev_total
-                                              for row in seeds):
+    seed_stability = "evaluated" if len(seeds) >= 2 else "not_evaluated"
+    if seed_stability == "not_evaluated":
+        fail("ECHO-R seed stability was not evaluated. A single seed is not robustness evidence.")
+    elif rev_total is None or any(row.get("total_return") is None or row["total_return"] <= rev_total
+                                  for row in seeds):
         fail("At least one ECHO-R seed does not finish ahead of reversal.")
 
     ablated = ablation.get("total_return")
@@ -160,16 +183,26 @@ def recommend(report: dict, weeks_diff: pd.Series, ledger: pd.DataFrame,
 
     survival = survivorship(tickers)
     candidate = None if reasons else "gbm_r"
+    only_missing_seeds = reasons == [
+        "ECHO-R seed stability was not evaluated. A single seed is not robustness evidence."]
     if candidate:
         decision = ("ECHO-R meets the pre-set bar for prospective shadow trading. "
                     "It is not promoted into the live runner. Record picks before entry, "
                     "and treat the survivor bias below as still open.")
+    elif only_missing_seeds:
+        decision = ("No nomination. This grid did not evaluate ECHO seed stability, "
+                    "so the result is provisional. The primary comparison is still reported. "
+                    "Nothing is promoted.")
     else:
         decision = ("No model is nominated. Keep reversal and the other baselines. "
                     "Do not promote anything into paper trading from this study.")
     return {
         "promoted": False,
         "candidate": candidate,
+        "nomination": "withheld" if candidate is None else "provisional_shadow",
+        "provisional": candidate is None,
+        "seed_stability": seed_stability,
+        "half_intervals": halves,
         "decision": decision,
         "reasons": reasons,
         "sector": exposure,
@@ -192,17 +225,28 @@ def assess(report: dict, echo_weeks: pd.Series, reversal_weeks: pd.Series,
 
 
 def from_saved(settings, bars, market, report: dict | None = None) -> dict:
-    """Replay the seed-0 scores already written by the comparison, then judge."""
+    """Judge the comparison from the same score files that produced it."""
+    study.require_frozen(settings)
     if report is None:
         path = study.OUT / "comparison.json"
         report = json.loads(path.read_text())
+    for name, rec in (report.get("prediction_files") or {}).items():
+        path = study.PREDS / name
+        if not path.exists() or study._sha256(path) != rec.get("sha256"):
+            raise replay.ReplayError(f"{name} is not the file named in comparison.json")
     accounts = {}
     for name in ("gbm_r", "reversal"):
         preds = study._load_preds(study.PREDS / f"{name}-s0.csv.gz")
         accounts[name] = study._replay_one(preds, bars, market, settings, study.PRIMARY_COST)
     groups = features.load_peers()
-    judged = assess(report, accounts["gbm_r"]["week_returns"], accounts["reversal"]["week_returns"],
-                    accounts["gbm_r"]["ledger"], market, groups, list(bars))
+    if report.get("week_calendar") and report.get("week_returns"):
+        idx = pd.to_datetime(report["week_calendar"])
+        echo_w = pd.Series(report["week_returns"]["gbm_r"], index=idx, dtype=float)
+        rev_w = pd.Series(report["week_returns"]["reversal"], index=idx, dtype=float)
+    else:
+        echo_w = accounts["gbm_r"]["week_returns"]
+        rev_w = accounts["reversal"]["week_returns"]
+    judged = assess(report, echo_w, rev_w, accounts["gbm_r"]["ledger"], market, groups, list(bars))
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "recommendation.json").write_text(json.dumps(judged, indent=2, default=_json) + "\n")
     return judged

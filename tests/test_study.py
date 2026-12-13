@@ -3,6 +3,7 @@ They do not train on the frozen prices and they do not promote a model."""
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from stocktracker import model, replay, study
 from stocktracker.features import TARGET, TARGET_RET
@@ -82,6 +83,33 @@ def test_drop_features_is_what_the_model_is_fit_on(monkeypatch):
     model.walk_forward(data, min_train_days=50, step_days=10, hold_days=1,
                        drop_features=("ret_1d",))
     assert seen["cols"] == ["ret_5d"]
+
+
+def test_paired_weeks_keep_cash_weeks_the_other_account_did_not_mark():
+    idx = pd.bdate_range("2024-01-05", periods=3, freq="W-FRI")
+    echo = pd.Series([0.01, 0.02], index=idx[:2])
+    rev = pd.Series([0.0], index=idx[1:2])
+    paired = study.paired_weeks(echo, rev, idx)
+    assert paired["weeks"] == 3
+    # The last week is cash for both, so it does not add a gap.
+    # The first week exists only for ECHO and counts in full.
+    assert paired["mean_diff"] == pytest.approx((0.01 + 0.02 + 0.0) / 3)
+
+
+def test_frozen_prices_are_required(monkeypatch):
+    monkeypatch.setattr("stocktracker.freeze.exists", lambda: False)
+    with pytest.raises(replay.ReplayError, match="frozen"):
+        study.require_frozen({})
+
+
+def test_a_name_with_a_price_but_no_score_is_reported_and_not_refit():
+    days = pd.bdate_range("2024-01-05", periods=2)
+    bars = {t: pd.DataFrame({"Close": 1.0}, index=days) for t in ("AAA.TO", "BBB.TO", "CCC.TO")}
+    idx = pd.MultiIndex.from_tuples([(days[0], "AAA.TO"), (days[0], "BBB.TO")], names=["Date", "ticker"])
+    preds = pd.DataFrame({"prob": [0.2, 0.9]}, index=idx)
+    found = study.audit_eligibility(preds, bars, top_n=2)
+    assert found["dates_with_unscored_names"] == 1
+    assert found["material"] is False
 
 
 def test_the_job_list_is_the_reduced_grid():

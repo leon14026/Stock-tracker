@@ -16,6 +16,7 @@ A result is not a promotion. `promoted` is always false.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 from concurrent.futures import ProcessPoolExecutor, as_completed
@@ -24,7 +25,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from . import echo, features, fingerprint, model, replay, repro
+from . import backtest, echo, features, fingerprint, model, replay, repro
 from .config import ROOT
 from .features import TARGET, TARGET_RET
 
@@ -109,8 +110,35 @@ def discordant(a_ledger, b_ledger, capital: float) -> dict:
             "mean_return_diff": float(np.mean(diff)) if diff else float("nan")}
 
 
-def paired_weeks(a: pd.Series, b: pd.Series) -> dict:
-    both = pd.concat({"a": a, "b": b}, axis=1).dropna()
+def development_weeks(market: pd.DataFrame, start, end, holdout) -> pd.DatetimeIndex:
+    """One week-end calendar for every account, from the first scored session
+    through the last, stopping before the holdout."""
+    cal = pd.DatetimeIndex(pd.to_datetime(market.index)).sort_values()
+    if holdout is not None:
+        cal = cal[cal < pd.Timestamp(holdout)]
+    cal = cal[(cal >= pd.Timestamp(start)) & (cal <= pd.Timestamp(end))]
+    if len(cal) == 0:
+        return pd.DatetimeIndex([])
+    return backtest.weekly_signal_dates(cal)
+
+
+def align_weeks(series: pd.Series, calendar: pd.DatetimeIndex) -> pd.Series:
+    """Cash weeks are zero, including weeks before the first trade, gaps, and
+    weeks after the account has already exited."""
+    if len(calendar) == 0:
+        return pd.Series(dtype=float)
+    return series.reindex(pd.DatetimeIndex(calendar)).fillna(0.0)
+
+
+def paired_weeks(a: pd.Series, b: pd.Series, calendar: pd.DatetimeIndex | None = None) -> dict:
+    if calendar is not None and len(calendar):
+        a = align_weeks(a, calendar)
+        b = align_weeks(b, calendar)
+    else:
+        idx = a.index.union(b.index).sort_values()
+        a = a.reindex(idx).fillna(0.0)
+        b = b.reindex(idx).fillna(0.0)
+    both = pd.concat({"a": a, "b": b}, axis=1)
     diff = both["a"] - both["b"]
     lo, hi = echo.block_bootstrap_ci(diff.to_numpy(), block=BLOCK, n_boot=N_BOOT,
                                      alpha=ALPHA, seed=BOOT_SEED)
@@ -179,9 +207,76 @@ def _replay_one(preds, bars, market, settings, cost):
                          cost=cost, holdout_start=settings["holdout_start"])
 
 
-def _load_preds(path: Path) -> pd.DataFrame:
+def provenance_path(path: Path) -> Path:
+    return path.parent / (path.name + ".provenance.json")
+
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    digest.update(path.read_bytes())
+    return digest.hexdigest()
+
+
+def validate_prediction_file(path: Path) -> pd.DataFrame:
+    """A finished score file: the columns the replay reads, and not a skip marker."""
+    path = Path(path)
+    raw = path.read_bytes()
+    if raw.startswith(b"skip") or path.stat().st_size < 100_000:
+        raise replay.ReplayError(f"{path.name} is not a completed prediction file")
     frame = pd.read_csv(path, parse_dates=["Date"]).set_index(["Date", "ticker"]).sort_index()
+    missing = {"prob", TARGET, TARGET_RET} - set(frame.columns)
+    if missing or frame.empty or frame["prob"].isna().all():
+        raise replay.ReplayError(f"{path.name} is missing scores ({sorted(missing)})")
     return frame
+
+
+def _load_preds(path: Path) -> pd.DataFrame:
+    return validate_prediction_file(path)
+
+
+def prediction_record(path: Path, job: dict | None = None) -> dict:
+    frame = validate_prediction_file(path)
+    dates = frame.index.get_level_values("Date")
+    record = {
+        "file": path.name,
+        "sha256": _sha256(path),
+        "rows": int(len(frame)),
+        "first_date": str(pd.Timestamp(dates.min()).date()),
+        "last_date": str(pd.Timestamp(dates.max()).date()),
+        "repeated_fit": False,
+    }
+    if job:
+        record.update(model=job.get("model"), seed=job.get("seed"),
+                      drop=list(job.get("drop") or []),
+                      perturb=job.get("perturb"))
+    return record
+
+
+def require_frozen(settings) -> dict:
+    """Replay, the comparison and the nomination all read the checksummed prices."""
+    from . import freeze
+    if not freeze.exists():
+        raise replay.ReplayError("verified frozen research prices are required")
+    return freeze.verify(settings)
+
+
+def audit_eligibility(preds: pd.DataFrame, bars: dict, top_n: int = 5) -> dict:
+    """Names with a price that day but no score were not eligible. If we still
+    filled every slot, a lower-ranked scored name may have taken a place.
+    This does not refit anything."""
+    scored = {}
+    for date, day in preds.groupby(level="Date"):
+        scored[pd.Timestamp(date)] = set(day.index.get_level_values("ticker"))
+    flagged = []
+    for date, names in scored.items():
+        priced = {t for t, df in bars.items() if date in df.index and pd.notna(df.at[date, "Close"])}
+        missing = priced - names
+        if missing and len(names) >= top_n:
+            flagged.append({"date": str(date.date()), "unscored": len(missing),
+                            "scored": len(names)})
+    return {"dates": len(scored), "dates_with_unscored_names": len(flagged),
+            "examples": flagged[:8],
+            "material": len(flagged) > max(5, len(scored) // 20)}
 
 
 def fit_job(job: dict) -> str:
@@ -207,7 +302,14 @@ def fit_job(job: dict) -> str:
                               model_name=job["model"], seed=int(job["seed"]),
                               drop_features=tuple(job.get("drop") or ()))
     path.parent.mkdir(parents=True, exist_ok=True)
-    preds.to_csv(path)
+    temporary = path.parent / (path.name + ".tmp")
+    preds.to_csv(temporary)
+    os.replace(temporary, path)
+    record = prediction_record(path, job)
+    record_path = provenance_path(path)
+    temporary_record = record_path.parent / (record_path.name + ".tmp")
+    temporary_record.write_text(json.dumps(record, indent=2) + "\n")
+    os.replace(temporary_record, record_path)
     return str(path)
 
 
@@ -309,11 +411,39 @@ def build(settings, bars, market, directory: Path | None = None) -> dict:
                     "jaccard_vs_unperturbed": _r(mean_jaccard(picks(led), base_picks[name])),
                     "jaccard_vs_reversal": _r(mean_jaccard(picks(led), picks(rev_led))),
                 })
+    echo_frame = _load_preds(primary_paths["gbm_r"])
+    scored_dates = echo_frame.index.get_level_values("Date")
+    calendar = development_weeks(market, scored_dates.min(), scored_dates.max(),
+                                 settings.get("holdout_start"))
+    for acc in accounts.values():
+        acc["week_returns"] = align_weeks(acc["week_returns"], calendar)
     report = summarise(accounts, extras)
+    files = {}
+    for name, path in primary_paths.items():
+        files[path.name] = prediction_record(path, {"model": name, "seed": 0, "drop": ()})
+    for seed in GBM_SEEDS:
+        if seed == 0:
+            continue
+        path = directory / f"gbm-s{seed}.csv.gz"
+        if path.exists() and path.stat().st_size >= 100_000:
+            files[path.name] = prediction_record(path, {"model": "gbm", "seed": seed, "drop": ()})
+    for name in ("gbm_r", "gbm_rank"):
+        path = directory / f"{name}-s0-ablate.csv.gz"
+        if path.exists() and path.stat().st_size >= 100_000:
+            files[path.name] = prediction_record(path, {"model": name, "seed": 0, "drop": list(ABLATION)})
+    report["prediction_files"] = files
+    report["week_calendar"] = [str(pd.Timestamp(d).date()) for d in calendar]
+    report["week_returns"] = {name: [None if pd.isna(v) else round(float(v), 8)
+                                     for v in acc["week_returns"]]
+                              for name, acc in accounts.items()}
+    report["eligibility"] = audit_eligibility(
+        echo_frame, bars, top_n=settings["styles"]["weekly-swing"].top_n)
+    report["seed_stability"] = "not_evaluated"
     report["manifest"] = {
         "preds_dir": str(directory),
         "revision": replay._git_rev(),
         "xiu_cost_convention": replay.XIU_CONVENTION,
+        "cost_convention": "one round trip charged on the entry notional; the leaderboard is unchanged",
     }
     return report
 
@@ -327,6 +457,7 @@ def save_report(report: dict, directory: Path | None = None) -> Path:
 
 
 def execute(settings, bars, market, workers: int = 3) -> dict:
+    require_frozen(settings)
     print(f"Funded comparison: {', '.join(MODELS)}. Holdout is not read. Nothing is promoted.")
     run_fits(jobs(), workers=workers)
     report = build(settings, bars, market)

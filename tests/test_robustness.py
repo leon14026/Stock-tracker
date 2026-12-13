@@ -49,6 +49,39 @@ def test_a_clean_result_is_nominated_and_still_not_promoted():
     assert out["regimes"]["paired_difference"]["weeks"] == 40
 
 
+def test_one_seed_is_not_robustness_evidence():
+    echo, rev = _weeks()
+    report = _report()
+    report["seeds"] = {"gbm_r": [{"seed": 0, "total_return": 0.15}]}
+    names = ["RY.TO", "ENB.TO", "ABX.TO"] * 12
+    groups = {"RY.TO": "banks", "ENB.TO": "pipelines", "ABX.TO": "gold"}
+    out = robustness.assess(report, echo, rev, _ledger(names), _market(echo.index), groups, list(groups))
+    assert out["promoted"] is False
+    assert out["candidate"] is None
+    assert out["seed_stability"] == "not_evaluated"
+    assert out["nomination"] == "withheld"
+    assert any("not robustness evidence" in r for r in out["reasons"])
+
+
+def test_a_positive_half_mean_whose_interval_crosses_zero_is_not_enough():
+    first = [0.02] * 8
+    second = [1.0, 1.0, 1.0, 1.0, -0.9, -0.9, -0.9, -0.9]
+    diff = pd.Series(first + second)
+    halves = robustness.half_intervals(diff)
+    assert halves["first_half"]["mean"] > 0 and halves["first_half"]["ci_lo"] > 0
+    assert halves["second_half"]["mean"] > 0
+    assert halves["second_half"]["ci_lo"] is None or halves["second_half"]["ci_lo"] <= 0
+    idx = pd.bdate_range("2021-01-08", periods=16, freq="W-FRI")
+    echo = pd.Series(diff.to_numpy(), index=idx)
+    rev = pd.Series(0.0, index=idx)
+    report = _report()
+    names = ["RY.TO", "ENB.TO", "ABX.TO"] * 8
+    groups = {"RY.TO": "banks", "ENB.TO": "pipelines", "ABX.TO": "gold"}
+    out = robustness.assess(report, echo, rev, _ledger(names), _market(idx), groups, list(groups))
+    assert out["candidate"] is None
+    assert any("second half" in r for r in out["reasons"])
+
+
 def test_a_zero_interval_or_a_concentrated_book_is_not_nominated():
     echo, rev = _weeks()
     report = _report()
