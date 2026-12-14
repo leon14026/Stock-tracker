@@ -44,3 +44,8 @@ signal_date,model,ticker,prob,hold_days,entry_date,entry_open,exit_date,exit_clo
 2026-12-11,hn,K.TO,0.5752,5,,,,,
 2026-12-11,hn,AEM.TO,0.5722,5,,,,,
 2026-12-11,hn,NA.TO,0.5703,5,,,,,
+2026-12-11,hn_sun,CSU.TO,0.5809,5,,,,,
+2026-12-11,hn_sun,ABX.TO,0.5766,5,,,,,
+2026-12-11,hn_sun,K.TO,0.5718,5,,,,,
+2026-12-11,hn_sun,CCO.TO,0.565,5,,,,,
+2026-12-11,hn_sun,EMA.TO,0.565,5,,,,,
