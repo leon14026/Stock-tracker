@@ -381,6 +381,16 @@ comparison is still reported. The frozen universe has no delisted names, and
 that bias is stated on the recommendation. `promoted` stays false either way.
 `final-test` is not run.
 
+## ECHO Consensus v1 (experimental)
+
+One configuration, chosen before it was measured. ECHO-R seed 0, ECHO-Rank
+seed 0, and the reversal rule. Each score becomes a percentile rank among the
+names all three scored that day. The three percentiles are averaged with equal
+weight. The account buys the top five, breaking ties by ticker, with no score
+gate, on the same funded rules and the same 10 / 20 / 30 basis-point costs.
+No other weights are tried. It is not a promotion and it does not open the
+holdout. The historical leaderboard is unchanged.
+
 ## Rest of the tracker
 
 - Weekly paper picks start after each Friday close. Watch the first few.

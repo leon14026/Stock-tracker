@@ -104,6 +104,19 @@ def test_the_calendar_includes_the_holding_week_and_matches_the_ledger():
     assert compounded != pytest.approx(account["stats"]["total_return"])
 
 
+def test_a_skip_marker_is_not_a_validated_seed(tmp_path):
+    (tmp_path / "gbm_r-s0.csv.gz").write_bytes(b"skip\n")
+    assert study.validated_seeds(tmp_path, "gbm_r") == []
+
+
+def test_the_calendar_must_reach_the_last_mark():
+    daily = pd.DataFrame({"equity": [1.0, 1.1]}, index=pd.to_datetime(["2024-01-08", "2024-01-12"]))
+    account = {"daily": daily}
+    short = pd.to_datetime(["2024-01-05"])
+    with pytest.raises(replay.ReplayError, match="still held"):
+        study.assert_calendar_covers_marks(short, {"echo": account}, pd.Timestamp("2024-02-01"))
+
+
 def test_an_unresolved_exit_fails_the_evaluation():
     account = {"stats": {"capital": 100.0, "ending_equity": 100.0, "unresolved_exits": 1},
                "daily": pd.DataFrame({"equity": [100.0]}),

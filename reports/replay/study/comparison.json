@@ -109,7 +109,7 @@
     "jaccard_echo_r_vs_reversal": 0.137765,
     "discordant": {
       "signals": 219,
-      "mean_return_diff": 0.0002454220625369947
+      "mean_return_diff": 0.0002454220625369943
     }
   },
   "seeds": {
@@ -1656,10 +1656,28 @@
     "examples": [],
     "material": false
   },
+  "validated_seeds": {
+    "gbm": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "gbm_r": [
+      0
+    ],
+    "gbm_rank": [
+      0
+    ],
+    "reversal": [
+      0
+    ]
+  },
   "seed_stability": "not_evaluated",
   "manifest": {
     "preds_dir": "/agent/repos/Stock-tracker/reports/replay/predictions",
-    "revision": "fdbdce8b965dfc2bb978739fb4a75a93c8e6b29a",
+    "revision": "4a6edaf9a692eb3a8728b58e2833f56a2ae5c0a5",
     "xiu_cost_convention": "XIU is bought at the first filled entry's open and sold at the last filled exit's close. One round trip of the same cost is charged on the entry notional. Cash earns nothing. The leaderboard instead measures XIU from the first signal close to the last signal close.",
     "cost_convention": "one round trip charged on the entry notional; the leaderboard is unchanged",
     "evaluation_calendar_end": "2025-11-28"
