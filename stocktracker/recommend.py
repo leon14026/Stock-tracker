@@ -43,7 +43,17 @@ COST = 0.001
 TOP_N = 5
 HOLD_DAYS = 5
 COMPONENTS = ("gbm_r", "gbm_rank", "reversal")
-ACCOUNTS = ("consensus", "gbm_r", "gbm_rank", "reversal", "XIU")
+# XIU is the primary benchmark: buy once and hold. XIU_matched enters and exits
+# with each consensus basket, so it is a different strategy.
+ACCOUNTS = ("consensus", "gbm_r", "gbm_rank", "reversal", "XIU", "XIU_matched")
+ROLES = {
+    "consensus": "ECHO consensus",
+    "gbm_r": "ECHO-R",
+    "gbm_rank": "ECHO-Rank",
+    "reversal": "reversal",
+    "XIU": "XIU buy and hold",
+    "XIU_matched": "XIU matched timing",
+}
 # Full-day TSX closures. A date not listed here is treated as a normal weekday.
 HOLIDAYS = {
     # 2025
@@ -200,12 +210,12 @@ def fit_components(labelled: pd.DataFrame) -> dict:
     return fitted
 
 
-def cache_path(manifest_sha: str) -> Path:
-    return CACHE_DIR / f"{VERSION}-{manifest_sha[:12]}.joblib"
+def cache_path(manifest_sha: str, cache_dir: Path | None = None) -> Path:
+    return (cache_dir or CACHE_DIR) / f"{VERSION}-{manifest_sha[:12]}.joblib"
 
 
-def load_or_fit(labelled: pd.DataFrame, manifest_sha: str):
-    path = cache_path(manifest_sha)
+def load_or_fit(labelled: pd.DataFrame, manifest_sha: str, cache_dir: Path | None = None):
+    path = cache_path(manifest_sha, cache_dir)
     if path.exists():
         import joblib
         blob = joblib.load(path)
@@ -339,14 +349,16 @@ def append_history(history: list, record: dict) -> list:
 
 
 def empty_accounts() -> dict:
-    return {name: {"capital": CAPITAL, "cash": CAPITAL, "positions": [], "equity": CAPITAL,
-                   "drawdown": 0.0, "equity_curve": [], "entries_applied": []} for name in ACCOUNTS}
+    return {name: {"role": ROLES[name], "capital": CAPITAL, "cash": CAPITAL, "positions": [],
+                   "equity": CAPITAL, "drawdown": 0.0, "equity_curve": [], "entries_applied": [],
+                   "bought": False} for name in ACCOUNTS}
 
 
 def deployable(account: dict, entry) -> bool:
     entry = pd.Timestamp(entry)
     for position in account["positions"]:
-        if pd.Timestamp(position["exit"]) >= entry:
+        exit_at = position.get("exit")
+        if exit_at is None or pd.Timestamp(exit_at) >= entry:
             return False
     return True
 
@@ -383,8 +395,8 @@ def schedule_buys(account: dict, tickers: list[str], entry, exit_, opens: dict, 
         account["cash"] -= notional + notional * COST
         account["positions"].append({
             "ticker": ticker, "signal": signal, "entry": str(pd.Timestamp(entry).date()),
-            "exit": str(pd.Timestamp(exit_).date()), "entry_px": px,
-            "shares": notional / px, "notional": notional, "cost": notional * COST,
+            "exit": None if exit_ is None else str(pd.Timestamp(exit_).date()),
+            "entry_px": px, "shares": notional / px, "notional": notional, "cost": notional * COST,
         })
         filled.append(ticker)
     _refresh_equity(account)
@@ -410,15 +422,23 @@ def mark_equity(account: dict, date, closes: dict) -> None:
         return
     plan = []
     for position in account["positions"]:
+        # A position opened later in the catch-up must not be marked on an earlier session.
+        if pd.Timestamp(position["entry"]) > pd.Timestamp(date).normalize():
+            plan.append((position, None, False, True))
+            continue
+        exit_at = position.get("exit")
+        exiting = exit_at is not None and pd.Timestamp(date) >= pd.Timestamp(exit_at)
         px = _finite_price(closes, position["ticker"])
-        exiting = pd.Timestamp(date) >= pd.Timestamp(position["exit"])
         if px is None:
             kind = "exit close" if exiting else "mark"
             raise RecommendError(f"{position['ticker']} has no {kind}")
-        plan.append((position, px, exiting))
+        plan.append((position, px, exiting, False))
     still = []
     market_value = 0.0
-    for position, px, exiting in plan:
+    for position, px, exiting, future in plan:
+        if future:
+            still.append(position)
+            continue
         if exiting:
             account["cash"] += position["shares"] * px
             continue
@@ -620,10 +640,13 @@ def load_state(directory: Path) -> tuple[list, dict, list]:
     if not portfolio or portfolio.get("synthetic"):
         portfolio = {"experimental": True, "promoted": False, "real_money": False,
                      "model_version": VERSION, "accounts": empty_accounts()}
+    portfolio.setdefault("settled_through", None)
     accounts = portfolio.setdefault("accounts", empty_accounts())
     for name in ACCOUNTS:
         accounts.setdefault(name, empty_accounts()[name])
-        _ensure_account(accounts[name])
+        account = _ensure_account(accounts[name])
+        account.setdefault("bought", False)
+        account.setdefault("role", ROLES[name])
     transactions = _read_json(directory / "transactions.json", [])
     if not isinstance(transactions, list) or (transactions and transactions[0].get("synthetic")):
         transactions = []
@@ -642,7 +665,8 @@ def performance_view(accounts: dict) -> dict:
     return {
         "experimental": True, "promoted": False, "real_money": False, "model_version": VERSION,
         "accounts": {
-            name: {"capital": account["capital"], "cash": account["cash"], "equity": account["equity"],
+            name: {"role": account.get("role", ROLES.get(name, name)),
+                   "capital": account["capital"], "cash": account["cash"], "equity": account["equity"],
                    "drawdown": account["drawdown"], "open_positions": len(account["positions"]),
                    "equity_curve": account["equity_curve"]}
             for name, account in accounts.items()
@@ -667,70 +691,95 @@ def _tx(transactions: list, account: str, kind: str, signal: str, **extra) -> No
     transactions.append(row)
 
 
-def _due_marks(account: dict, now: datetime) -> list[pd.Timestamp]:
-    if not account["positions"] and not account["equity_curve"]:
-        return []
-    if account["equity_curve"]:
-        start = pd.Timestamp(account["equity_curve"][-1]["date"]) + pd.Timedelta(days=1)
-    else:
-        start = min(pd.Timestamp(position["entry"]) for position in account["positions"])
-    days = []
-    day = pd.Timestamp(start).normalize()
-    last = pd.Timestamp(now.astimezone(TORONTO).date())
-    while day <= last:
-        if is_trading_day(day) and now.astimezone(TORONTO) >= session_close(day):
-            days.append(day)
-        day += pd.Timedelta(days=1)
-    return days
+def _deploy_account(account: dict, name: str, tickers: list[str], record: dict, signal: str,
+                    bars: dict, transactions: list, slots: int | None = None, exit_at=None) -> dict | None:
+    if signal in account["entries_applied"]:
+        return None
+    if record.get("deployment") == "withheld_incomplete":
+        account["entries_applied"].append(signal)
+        _tx(transactions, name, "withheld", signal, entry=record["entry_date"])
+        return {"deployment": "withheld", "filled": [], "unfilled": []}
+    opens = {ticker: _field(bars.get(ticker), record["entry_date"], "Open") for ticker in tickers}
+    result = schedule_buys(account, tickers, record["entry_date"], exit_at, opens, slots=slots, signal=signal)
+    account["entries_applied"].append(signal)
+    _tx(transactions, name, result["deployment"], signal, entry=record["entry_date"],
+        filled=result["filled"], unfilled=result["unfilled"])
+    return result
 
 
-def apply_entries(portfolio: dict, transactions: list, history: list, bars: dict, now: datetime) -> None:
+def _enter_session(portfolio: dict, transactions: list, history: list, bars: dict, day) -> None:
+    """Open the baskets whose entry date is this session. Nothing later, and no closes."""
     accounts = portfolio["accounts"]
+    day = pd.Timestamp(day).normalize()
     for record in history:
-        if record.get("synthetic"):
-            continue
-        entry = pd.Timestamp(record["entry_date"])
-        if now.astimezone(TORONTO) < session_open(entry):
+        if record.get("synthetic") or pd.Timestamp(record["entry_date"]).normalize() != day:
             continue
         signal = record["signal_date"]
         for name in ("consensus", "gbm_r", "gbm_rank", "reversal"):
-            account = accounts[name]
-            if signal in account["entries_applied"]:
-                continue
-            if record.get("deployment") == "withheld_incomplete":
-                account["entries_applied"].append(signal)
-                _tx(transactions, name, "withheld", signal, entry=record["entry_date"])
-                continue
             tickers = ([row["ticker"] for row in record["recommended"]] if name == "consensus"
                         else list(record.get("component_picks", {}).get(name, [])))
-            opens = {ticker: _field(bars.get(ticker), entry, "Open") for ticker in tickers}
-            result = schedule_buys(account, tickers, entry, record["exit_date"], opens, signal=signal)
-            account["entries_applied"].append(signal)
-            _tx(transactions, name, result["deployment"], signal, entry=record["entry_date"],
-                filled=result["filled"], unfilled=result["unfilled"])
-        xiu = accounts["XIU"]
-        if signal in xiu["entries_applied"]:
-            continue
+            _deploy_account(accounts[name], name, tickers, record, signal, bars, transactions,
+                            exit_at=record["exit_date"])
         filled = any(position.get("signal") == signal for position in accounts["consensus"]["positions"])
-        if not filled:
-            xiu["entries_applied"].append(signal)
-            _tx(transactions, "XIU", "skipped", signal, entry=record["entry_date"])
+        matched = accounts["XIU_matched"]
+        if signal not in matched["entries_applied"]:
+            if filled:
+                _deploy_account(matched, "XIU_matched", ["XIU.TO"], record, signal, bars, transactions,
+                                slots=1, exit_at=record["exit_date"])
+            else:
+                matched["entries_applied"].append(signal)
+                _tx(transactions, "XIU_matched", "skipped", signal, entry=record["entry_date"])
+        held = accounts["XIU"]
+        if held.get("bought") or signal in held["entries_applied"] or not filled:
             continue
-        opens = {"XIU.TO": _field(bars.get("XIU.TO"), entry, "Open")}
-        result = schedule_buys(xiu, ["XIU.TO"], entry, record["exit_date"], opens, slots=1, signal=signal)
-        xiu["entries_applied"].append(signal)
-        _tx(transactions, "XIU", result["deployment"], signal, entry=record["entry_date"],
-            filled=result["filled"], unfilled=result["unfilled"])
+        result = _deploy_account(held, "XIU", ["XIU.TO"], record, signal, bars, transactions, slots=1, exit_at=None)
+        if result and result["deployment"] == "filled":
+            held["bought"] = True
 
 
-def apply_marks(portfolio: dict, transactions: list, bars: dict, now: datetime) -> None:
+def _mark_session(portfolio: dict, transactions: list, bars: dict, day) -> None:
+    """Mark every account that has already started. Prices are checked inside mark_equity."""
     for name, account in portfolio["accounts"].items():
-        for day in _due_marks(account, now):
-            closes = {position["ticker"]: _field(bars.get(position["ticker"]), day, "Close")
-                      for position in account["positions"]}
-            mark_equity(account, day, closes)
-            _tx(transactions, name, "mark", str(day.date()), date=str(day.date()),
-                equity=account["equity"], cash=account["cash"])
+        if not account["positions"] and not account["equity_curve"]:
+            continue
+        closes = {position["ticker"]: _field(bars.get(position["ticker"]), day, "Close")
+                  for position in account["positions"] if pd.Timestamp(position["entry"]) <= pd.Timestamp(day)}
+        mark_equity(account, day, closes)
+        _tx(transactions, name, "mark", str(pd.Timestamp(day).date()), date=str(pd.Timestamp(day).date()),
+            equity=account["equity"], cash=account["cash"])
+
+
+def settle(portfolio: dict, transactions: list, history: list, bars: dict, now: datetime,
+           directory: Path | None = None) -> None:
+    """Walk missed sessions in order. Each session's open is applied before its close.
+
+    Progress is saved after every completed close, so a retry does not size a new
+    basket with cash that Friday's sale has not yet returned.
+    """
+    local = now.astimezone(TORONTO)
+    if portfolio.get("settled_through"):
+        start = pd.Timestamp(portfolio["settled_through"]) + pd.Timedelta(days=1)
+    else:
+        entries = [pd.Timestamp(row["entry_date"]) for row in history if not row.get("synthetic")]
+        if not entries:
+            return
+        start = min(entries)
+    day = pd.Timestamp(start).normalize()
+    last = pd.Timestamp(local.date())
+    while day <= last:
+        if is_trading_day(day):
+            if local >= session_open(day):
+                _enter_session(portfolio, transactions, history, bars, day)
+            if local >= session_close(day):
+                _mark_session(portfolio, transactions, bars, day)
+                portfolio["settled_through"] = str(day.date())
+                if directory is not None:
+                    save_state(directory, history, portfolio, transactions, now)
+            else:
+                if directory is not None:
+                    save_state(directory, history, portfolio, transactions, now)
+                return
+        day += pd.Timedelta(days=1)
 
 
 def score_signal(fitted: dict, bars: dict, market: pd.DataFrame, signal, recorded_at: datetime) -> dict:
@@ -801,8 +850,7 @@ def run(now: datetime | None = None, directory: Path | None = None, bars: dict |
             else:
                 status, reason = publish_card(directory, history, fitted, bars, market, signal, now)
         if bars is not None and history:
-            apply_entries(portfolio, transactions, history, bars, now)
-            apply_marks(portfolio, transactions, bars, now)
+            settle(portfolio, transactions, history, bars, now, directory)
     except RecommendError as exc:
         error = str(exc)
         status, reason = "error", error

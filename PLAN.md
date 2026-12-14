@@ -402,9 +402,13 @@ A later close is scored only after that session's TSX close (16:00 Toronto,
 name has that session's bar. The first such close is 2026-12-18.
 `status.json` carries readiness. `latest_recommendations.json` is only the
 last real card, so a later waiting run does not replace it. Records are
-append-only and must be written before the next open. Fills, marks and XIU
-are stored on the accounts and in `transactions.json`; a retry does not buy
-or sell twice. A name with no open leaves that slot in cash. Synthetic cards
+append-only and must be written before the next open. Fills and marks are stored on the accounts and in `transactions.json`.
+The primary XIU series is buy-and-hold from the first consensus fill, with one
+round-trip cost, and it is marked through idle weeks. `XIU_matched` enters and
+exits with each basket. A missed session is caught up in date order, open
+before that session's close, so a later basket is not sized before the missed
+sale is credited. A retry does not buy or sell twice. A name with no open
+leaves that slot in cash. Synthetic cards
 live in `recommendations/examples/` and are not part of the real history.
 Nothing here is a promotion, and the historical leaderboard and paper logs stay put.
 

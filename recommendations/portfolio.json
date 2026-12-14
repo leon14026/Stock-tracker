@@ -9,7 +9,9 @@
       "equity": 100000.0,
       "drawdown": 0.0,
       "equity_curve": [],
-      "entries_applied": []
+      "entries_applied": [],
+      "bought": false,
+      "role": "ECHO consensus"
     },
     "gbm_r": {
       "capital": 100000.0,
@@ -18,7 +20,9 @@
       "equity": 100000.0,
       "drawdown": 0.0,
       "equity_curve": [],
-      "entries_applied": []
+      "entries_applied": [],
+      "bought": false,
+      "role": "ECHO-R"
     },
     "gbm_rank": {
       "capital": 100000.0,
@@ -27,7 +31,9 @@
       "equity": 100000.0,
       "drawdown": 0.0,
       "equity_curve": [],
-      "entries_applied": []
+      "entries_applied": [],
+      "bought": false,
+      "role": "ECHO-Rank"
     },
     "reversal": {
       "capital": 100000.0,
@@ -36,7 +42,9 @@
       "equity": 100000.0,
       "drawdown": 0.0,
       "equity_curve": [],
-      "entries_applied": []
+      "entries_applied": [],
+      "bought": false,
+      "role": "reversal"
     },
     "XIU": {
       "capital": 100000.0,
@@ -45,7 +53,21 @@
       "equity": 100000.0,
       "drawdown": 0.0,
       "equity_curve": [],
-      "entries_applied": []
+      "entries_applied": [],
+      "bought": false,
+      "role": "XIU buy and hold"
+    },
+    "XIU_matched": {
+      "role": "XIU matched timing",
+      "capital": 100000.0,
+      "cash": 100000.0,
+      "positions": [],
+      "equity": 100000.0,
+      "drawdown": 0.0,
+      "equity_curve": [],
+      "entries_applied": [],
+      "bought": false
     }
-  }
+  },
+  "settled_through": null
 }

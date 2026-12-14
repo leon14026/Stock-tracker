@@ -240,8 +240,14 @@ def test_command_tracks_the_december_book(tmp_path):
     for name in ("gbm_r", "gbm_rank", "reversal"):
         assert portfolio["accounts"][name]["cash"] == pytest.approx(expected)
     xiu_notional = recommend.CAPITAL / (1 + recommend.COST)
-    assert portfolio["accounts"]["XIU"]["cash"] == pytest.approx((xiu_notional / 30) * 31)
-    assert portfolio["accounts"]["XIU"]["positions"] == []
+    held_xiu = portfolio["accounts"]["XIU"]
+    assert held_xiu["role"] == "XIU buy and hold"
+    assert len(held_xiu["positions"]) == 1 and held_xiu["positions"][0]["exit"] is None
+    assert held_xiu["equity"] == pytest.approx((xiu_notional / 30) * 31)
+    matched = portfolio["accounts"]["XIU_matched"]
+    assert matched["role"] == "XIU matched timing"
+    assert matched["positions"] == []
+    assert matched["cash"] == pytest.approx((xiu_notional / 30) * 31)
     transactions = json.loads((out / "transactions.json").read_text())
     assert sum(1 for row in transactions if row["account"] == "consensus" and row["kind"] == "filled"
                and row["signal"] == "2026-12-18") == 1
@@ -272,6 +278,123 @@ def test_command_tracks_the_december_book(tmp_path):
     assert json.loads((stale_out / "status.json").read_text())["status"] == "stale"
     assert json.loads((stale_out / "recommendation_history.json").read_text()) == []
     assert not (stale_out / "latest_recommendations.json").exists()
+
+
+def _flat_tape(directory: Path, sessions, names, xiu_close, blank=None):
+    directory.mkdir(parents=True, exist_ok=True)
+    for ticker in list(names) + ["XIU.TO"]:
+        rows = []
+        for day in sessions:
+            price = float(xiu_close.get(str(pd.Timestamp(day).date()), 30.0) if ticker == "XIU.TO" else 100.0)
+            opened = price
+            close = price
+            if blank and blank[0] == ticker and pd.Timestamp(blank[1]) == pd.Timestamp(day):
+                close = float("nan")
+            high = max(x for x in (opened, close) if pd.notna(x))
+            low = min(x for x in (opened, close) if pd.notna(x))
+            rows.append({"Date": day, "Open": opened, "High": high, "Low": low, "Close": close, "Volume": 1_000_000})
+        pd.DataFrame(rows).set_index("Date").to_csv(directory / f"{ticker}.csv")
+
+
+def test_buy_and_hold_keeps_the_gap_and_a_late_restart_matches(tmp_path):
+    """XIU jumps over the weekend between two baskets, then a later exit is missed.
+
+    Buy-and-hold keeps the shares it bought at the first fill, so it keeps the
+    jump and pays once. Matched timing sold before the jump and pays again.
+    A second book skips that later exit and restarts after the next entry. Its
+    cash, positions, transactions and equity curves match the book that did not skip.
+    """
+    import joblib
+    first = pd.Timestamp("2026-03-06")
+    assert recommend.week_signal(first) == first
+    _entry, first_exit = recommend.entry_exit(first)
+    second = first_exit
+    second_entry, second_exit = recommend.entry_exit(second)
+    third_entry, _third_exit = recommend.entry_exit(second_exit)
+    assert str(second_entry.date()) == "2026-03-16"
+    assert str(second_exit.date()) == "2026-03-20"
+    assert str(third_entry.date()) == "2026-03-23"
+    sessions = [day for day in pd.bdate_range("2026-01-05", "2026-03-27") if recommend.is_trading_day(day)]
+    names = ["AAA.TO", "BBB.TO", "CCC.TO", "DDD.TO", "EEE.TO", "FFF.TO"]
+    xiu = {str(day.date()): (40.0 if day >= second_entry else 30.0) for day in sessions}
+    order = {ticker: 0.0 for ticker in names}
+    for place, ticker in enumerate(["AAA.TO", "BBB.TO", "CCC.TO", "DDD.TO", "EEE.TO"]):
+        order[ticker] = float(5 - place)
+    by_date = {str(day.date()): dict(order) for day in (first, second, second_exit)}
+    models = tmp_path / "models.joblib"
+    joblib.dump({name: recommend.ScriptedScores(by_date) for name in recommend.COMPONENTS}, models)
+    prices = tmp_path / "prices"
+    _flat_tape(prices, sessions, names, xiu)
+
+    def run_days(out, days):
+        for day in days:
+            _command(_clock(str(pd.Timestamp(day).date()), 16, 5), prices, out, models)
+
+    full, late = tmp_path / "full", tmp_path / "late"
+    shared = ["2026-03-06", "2026-03-09", "2026-03-12", "2026-03-13", "2026-03-16", "2026-03-19"]
+    run_days(full, shared)
+    run_days(late, shared)
+    held = json.loads((full / "portfolio.json").read_text())["accounts"]
+    shares = (recommend.CAPITAL / (1 + recommend.COST)) / 30
+    assert held["XIU"]["equity"] == pytest.approx(shares * 40)
+    assert held["XIU_matched"]["equity"] == pytest.approx((recommend.CAPITAL / (1 + recommend.COST)) / (1 + recommend.COST))
+    txs = json.loads((full / "transactions.json").read_text())
+    assert sum(1 for row in txs if row["account"] == "XIU" and row["kind"] == "filled") == 1
+    assert sum(1 for row in txs if row["account"] == "XIU_matched" and row["kind"] == "filled") == 2
+
+    run_days(full, ["2026-03-20", "2026-03-23"])
+    history = json.loads((full / "recommendation_history.json").read_text())
+    late_history = json.loads((late / "recommendation_history.json").read_text())
+    late_history.append(history[-1])
+    (late / "recommendation_history.json").write_text(json.dumps(late_history, indent=2) + "\n")
+    _command(_clock("2026-03-23", 16, 5), prices, late, models)
+
+    full_book = json.loads((full / "portfolio.json").read_text())
+    late_book = json.loads((late / "portfolio.json").read_text())
+    assert late_book["accounts"] == full_book["accounts"]
+    assert json.loads((late / "transactions.json").read_text()) == json.loads((full / "transactions.json").read_text())
+    assert late_book["settled_through"] == "2026-03-23"
+
+
+def test_real_estimators_score_and_reload_from_cache(tmp_path):
+    rng = np.random.default_rng(1)
+    sessions = [day for day in pd.bdate_range("2024-01-02", periods=140) if recommend.is_trading_day(day)]
+    signal = [day for day in sessions if int(day.day_of_week) == 4][-1]
+    names = ["AAA.TO", "BBB.TO", "CCC.TO", "DDD.TO", "EEE.TO", "FFF.TO", "GGG.TO", "HHH.TO"]
+    prices = tmp_path / "prices"
+    prices.mkdir()
+    for index, ticker in enumerate(names + ["XIU.TO"]):
+        walk = 100 * np.cumprod(1 + (index - 4) * 0.001 + rng.normal(0, 0.01, len(sessions)))
+        frame = pd.DataFrame({
+            "Open": walk, "High": walk * 1.01, "Low": walk * 0.99, "Close": walk, "Volume": 1_000_000.0,
+        }, index=pd.Index(sessions, name="Date"))
+        frame.to_csv(prices / f"{ticker}.csv")
+    bars, market = recommend.load_price_dir(prices)
+    stocks = {ticker: frame for ticker, frame in bars.items() if ticker != "XIU.TO"}
+    labelled = recommend.training_frame(
+        features.build_dataset(stocks, market, cost=recommend.COST, hold_days=recommend.HOLD_DAYS), signal, 5)
+    assert labelled.index.get_level_values("Date").max() < signal
+    assert not (labelled.index.get_level_values("Date") >= pd.Timestamp("2025-12-01")).any()
+    cache = tmp_path / "cache"
+    fitted, trained = recommend.load_or_fit(labelled, "smoke-v1", cache)
+    assert trained is True
+    now = datetime(signal.year, signal.month, signal.day, 16, 5, tzinfo=TORONTO)
+    out = tmp_path / "out"
+    recommend.run(now=now, directory=out, bars=bars, market=market, fitted=fitted)
+    card = json.loads((out / "latest_recommendations.json").read_text())
+    picks = [row["ticker"] for row in card["recommended"]]
+    assert len(picks) == 5 and len(set(picks)) == 5
+    for row in card["ranking"]:
+        for name in recommend.COMPONENTS:
+            score = row["component_scores"][name]
+            assert score is not None and np.isfinite(score)
+    reloaded, trained_again = recommend.load_or_fit(labelled, "smoke-v1", cache)
+    assert trained_again is False
+    again = tmp_path / "again"
+    recommend.run(now=now, directory=again, bars=bars, market=market, fitted=reloaded)
+    second = json.loads((again / "latest_recommendations.json").read_text())
+    assert second["sha256"] == card["sha256"]
+    assert [row["ticker"] for row in second["recommended"]] == picks
 
 
 def test_examples_stay_out_of_the_real_history(tmp_path):
