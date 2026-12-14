@@ -1,0 +1,62 @@
+{
+  "experimental": true,
+  "promoted": false,
+  "real_money": false,
+  "model_version": "echo-consensus-v1",
+  "accounts": {
+    "consensus": {
+      "role": "ECHO consensus",
+      "capital": 100000.0,
+      "cash": 100000.0,
+      "equity": 100000.0,
+      "drawdown": 0.0,
+      "open_positions": 0,
+      "equity_curve": []
+    },
+    "gbm_r": {
+      "role": "ECHO-R",
+      "capital": 100000.0,
+      "cash": 100000.0,
+      "equity": 100000.0,
+      "drawdown": 0.0,
+      "open_positions": 0,
+      "equity_curve": []
+    },
+    "gbm_rank": {
+      "role": "ECHO-Rank",
+      "capital": 100000.0,
+      "cash": 100000.0,
+      "equity": 100000.0,
+      "drawdown": 0.0,
+      "open_positions": 0,
+      "equity_curve": []
+    },
+    "reversal": {
+      "role": "reversal",
+      "capital": 100000.0,
+      "cash": 100000.0,
+      "equity": 100000.0,
+      "drawdown": 0.0,
+      "open_positions": 0,
+      "equity_curve": []
+    },
+    "XIU": {
+      "role": "XIU buy and hold",
+      "capital": 100000.0,
+      "cash": 100000.0,
+      "equity": 100000.0,
+      "drawdown": 0.0,
+      "open_positions": 0,
+      "equity_curve": []
+    },
+    "XIU_matched": {
+      "role": "XIU matched timing",
+      "capital": 100000.0,
+      "cash": 100000.0,
+      "equity": 100000.0,
+      "drawdown": 0.0,
+      "open_positions": 0,
+      "equity_curve": []
+    }
+  }
+}

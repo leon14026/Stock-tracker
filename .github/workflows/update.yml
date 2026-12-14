@@ -165,17 +165,44 @@ jobs:
       - name: Build site
         run: python -m stocktracker build-site
 
+      - name: Cache fitted recommendation models
+        uses: actions/cache@v4
+        with:
+          path: recommendations/cache
+          key: echo-consensus-v1-${{ hashFiles('research/MANIFEST.json') }}
+
+      # After the TSX close (the cron is 17:30 Toronto in December, later in summer).
+      # December 24, 2026 closes at 13:00, which is still before this run.
+      # A failure here turns the job red after the research steps. The commit
+      # below still saves status.json. It does not change the leaderboard.
+      - name: Experimental recommendations
+        id: recommend
+        run: python -m stocktracker recommend
+
       - name: Commit paper logs and reports
+        if: success() || steps.recommend.outcome == 'failure'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A paper reports config
+          git add -A paper reports config recommendations
           git add -A news 2>/dev/null || true
           git add -A research 2>/dev/null || true
           if git diff --cached --quiet; then echo "Nothing to commit"; else
             git commit -m "Scoreboard update $(date -u +%Y-%m-%d)"
             git pull --rebase --autostash -X theirs && git push
           fi
+
+      - name: Surface a recommendation failure
+        if: steps.recommend.outcome == 'failure'
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          path = Path("recommendations/status.json")
+          reason = json.loads(path.read_text()).get("reason", "recommendation run failed") if path.exists() else "recommendation run failed"
+          print(f"::error title=Recommendation run failed::{reason}")
+          PY
+          exit 1
 
       - name: Say so if the price coverage check failed
         if: steps.coverage.outcome == 'failure'

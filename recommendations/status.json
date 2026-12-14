@@ -1,0 +1,10 @@
+{
+  "model_version": "echo-consensus-v1",
+  "experimental": true,
+  "promoted": false,
+  "real_money": false,
+  "status": "waiting",
+  "signal": "2026-12-18",
+  "reason": "the 2026-12-18 close has not happened",
+  "as_of": "2026-12-14T16:23:01.672019-05:00"
+}

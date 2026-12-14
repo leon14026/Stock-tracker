@@ -391,6 +391,27 @@ gate, on the same funded rules and the same 10 / 20 / 30 basis-point costs.
 No other weights are tried. It is not a promotion and it does not open the
 holdout. The historical leaderboard is unchanged.
 
+## Prospective recommendations (experimental)
+
+`echo-consensus-v1` is the only live card. It is the same equal-weight rule as
+the consensus account: ECHO-R seed 0, ECHO-Rank seed 0, reversal, percentile
+ranks, top five, ticker tie-break, no score gate, five slots, one round trip.
+The fit uses frozen development rows whose trades finish before 2025-12-01.
+A later close is scored only after that session's TSX close (16:00 Toronto,
+13:00 on 2026-12-24) on the last session of the week, and only when every
+name has that session's bar. The first such close is 2026-12-18.
+`status.json` carries readiness. `latest_recommendations.json` is only the
+last real card, so a later waiting run does not replace it. Records are
+append-only and must be written before the next open. Fills and marks are stored on the accounts and in `transactions.json`.
+The primary XIU series is buy-and-hold from the first consensus fill, with one
+round-trip cost, and it is marked through idle weeks. `XIU_matched` enters and
+exits with each basket. A missed session is caught up in date order, open
+before that session's close, so a later basket is not sized before the missed
+sale is credited. A retry does not buy or sell twice. A name with no open
+leaves that slot in cash. Synthetic cards
+live in `recommendations/examples/` and are not part of the real history.
+Nothing here is a promotion, and the historical leaderboard and paper logs stay put.
+
 ## Rest of the tracker
 
 - Weekly paper picks start after each Friday close. Watch the first few.

@@ -12,6 +12,7 @@
     python -m stocktracker paper-run      update paper trades + log today's picks
     python -m stocktracker paper-report   live paper-trading scoreboard
     python -m stocktracker final-test     the locked holdout year, ONCE
+    python -m stocktracker recommend      experimental ECHO consensus card (not the leaderboard)
     python -m stocktracker forecast       run Kronos + Chronos (pretrained, needs torch)
     python -m stocktracker market-call    collect + score BNN Market Call picks
     python -m stocktracker news           press-release sitemaps (polite) + stored headlines
@@ -32,7 +33,7 @@ import argparse
 import pandas as pd
 
 from . import (audit, backtest, coverage, data, echo, evaluate, features, fingerprint, foundation, freeze,
-               gdelt, marketcall, model, news, paper, replay, repro, robustness, site, study, synthetic)
+               gdelt, marketcall, model, news, paper, recommend, replay, repro, robustness, site, study, synthetic)
 from . import config as cfg
 
 DISCLAIMER = ("Educational paper-trading output, not financial advice. "
@@ -359,6 +360,36 @@ def cmd_study(a):
     study.execute(s, proj.bars, proj.market, workers=a.workers)
 
 
+def cmd_recommend(a):
+    """Experimental weekly card. Does not touch the leaderboard, the paper logs, or the holdout.
+
+    A real card is written only after the week's TSX close, and only if every
+    name has that session. Status goes to status.json. The last card stays put
+    when a later run is still waiting. Exit code 1 means the book could not be
+    marked or the close was stale.
+    """
+    from datetime import datetime
+    from pathlib import Path
+
+    now = None
+    if getattr(a, "as_of", None):
+        now = datetime.fromisoformat(a.as_of)
+        if now.tzinfo is None:
+            now = now.replace(tzinfo=recommend.TORONTO)
+    bars = market = fitted = None
+    if getattr(a, "prices", None):
+        bars, market = recommend.load_price_dir(a.prices)
+    if getattr(a, "models", None):
+        import joblib
+        fitted = joblib.load(a.models)
+    directory = Path(a.directory) if getattr(a, "directory", None) else None
+    result = recommend.run(now=now, directory=directory, bars=bars, market=market, fitted=fitted)
+    print(f"ECHO Consensus v1: {result['status']} ({result['signal']}). {result['reason']}")
+    print("Experimental. Not a promotion and not a real-money order.")
+    if result["status"] in ("error", "stale"):
+        raise SystemExit(1)
+
+
 def cmd_replay(a):
     """Replay one funded account from scores already written to disk.
 
@@ -490,6 +521,13 @@ def main(argv=None):
     st = sub.add_parser("study", help="ECHO vs reversal on one funded account (does not promote a model)")
     st.add_argument("--workers", type=int, default=3)
     st.set_defaults(fn=cmd_study)
+
+    rec = sub.add_parser("recommend", help="experimental ECHO consensus card (does not touch the leaderboard)")
+    rec.add_argument("--as-of", default=None, help="clock as an ISO-8601 timestamp (default: now in Toronto)")
+    rec.add_argument("--prices", default=None, help="directory of price CSVs; default is the live cache")
+    rec.add_argument("--directory", default=None, help="where the recommendation files are written")
+    rec.add_argument("--models", default=None, help="fitted-model file; default fits the frozen development set")
+    rec.set_defaults(fn=cmd_recommend)
 
     ry = sub.add_parser("replay", help="one funded account from saved scores (does not replace the leaderboard)")
     ry.add_argument("--model", default="gbm_r")

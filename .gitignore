@@ -17,3 +17,4 @@ reports/*
 !reports/gdelt_state.json
 !reports/forecasts/
 !reports/replay/
+recommendations/cache/
