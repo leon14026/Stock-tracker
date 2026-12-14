@@ -16,6 +16,7 @@
     python -m stocktracker market-call    collect + score BNN Market Call picks
     python -m stocktracker news           press-release sitemaps (polite) + stored headlines
     python -m stocktracker gdelt-history  one-off GDELT daily-file backfill (not the search API)
+    python -m stocktracker replay         one funded account from saved scores (not the old backtest)
     python -m stocktracker build-site     write the static site to site/
     python -m stocktracker demo           offline demo on fake data
 
@@ -29,7 +30,7 @@ import argparse
 import pandas as pd
 
 from . import (audit, backtest, coverage, data, echo, evaluate, features, fingerprint, foundation, freeze,
-               gdelt, marketcall, model, news, paper, repro, site, synthetic)
+               gdelt, marketcall, model, news, paper, replay, repro, site, synthetic)
 from . import config as cfg
 
 DISCLAIMER = ("Educational paper-trading output, not financial advice. "
@@ -331,6 +332,35 @@ def cmd_news(a):
             print(f"  {r['seendate'][:8]} {r['ticker']:<10} {sc:+.2f}{' E' if earn else '  '} {r['title'][:90]}")
 
 
+def cmd_replay(a):
+    """Replay one funded account from scores already written to disk.
+
+    This does not train a model and does not rewrite the leaderboard or the
+    ECHO report. Those stay on the old overlapping-week backtest.
+    """
+    path = cfg.ROOT / "reports" / "replay" / "predictions" / f"{a.model}.csv.gz"
+    if not path.exists():
+        print(f"No scores at {path}. The funded replay does not train. "
+              "Write timestamped predictions there first.")
+        return
+    preds = pd.read_csv(path, parse_dates=["Date"]).set_index(["Date", "ticker"]).sort_index()
+    s = cfg.load()
+    proj = Project(s, research=True)
+    style = _style(s, a.style)
+    result = replay.replay(preds, proj.bars, proj.market, hold_days=style.hold_days, top_n=style.top_n,
+                           cost=a.cost if a.cost is not None else s["cost"], capital=a.capital,
+                           holdout_start=s["holdout_start"])
+    dest = replay.save_run(result, cfg.ROOT / "reports" / "replay" / a.model)
+    st = result["stats"]
+    print(f"Funded {a.model}: accepted {st['accepted']}, rejected {st['rejected']}, "
+          f"filled {st['filled']}, total {st['total_return'] * 100:.2f}%, "
+          f"max drawdown {st['max_drawdown'] * 100:.2f}%")
+    if result["xiu"]:
+        print(f"XIU from {result['xiu']['entry'].date()} open to {result['xiu']['exit'].date()} close: "
+              f"gross {result['xiu']['gross_return'] * 100:.2f}%, net {result['xiu']['net_return'] * 100:.2f}%")
+    print(f"Saved {dest.relative_to(cfg.ROOT)}")
+
+
 def cmd_gdelt_history(a):
     """Backfill from GDELT's published daily files. Not the search API.
     The weekday job passes --max-days 5; a full history is a one-off."""
@@ -425,6 +455,13 @@ def main(argv=None):
     nw = sub.add_parser("news", help="Harbinger Northwire: read press-release sitemaps (polite) + show stored headlines")
     nw.add_argument("--no-collect", action="store_true", help="only show what is stored")
     nw.set_defaults(fn=cmd_news)
+
+    ry = sub.add_parser("replay", help="one funded account from saved scores (does not replace the leaderboard)")
+    ry.add_argument("--model", default="gbm_r")
+    ry.add_argument("--style", default="weekly-swing")
+    ry.add_argument("--cost", type=float, default=None, help="round-trip cost as a fraction (default: settings)")
+    ry.add_argument("--capital", type=float, default=100_000.0)
+    ry.set_defaults(fn=cmd_replay)
 
     gh = sub.add_parser("gdelt-history",
                         help="GDELT daily-file backfill (not the search API; weekdays use --max-days 5)")
