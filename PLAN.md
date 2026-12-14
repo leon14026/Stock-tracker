@@ -3,6 +3,34 @@
 What's done, what's next, and what's waiting on something. Steps are tied to
 conditions, not dates.
 
+## MVP backend (frozen for v1.0)
+
+The funded-account work is on `main`. Merged with merge commits on 14 December
+2026:
+
+- PR #5 funded replay, `294393a`
+- PR #6 ECHO comparison, `2e56a2b`
+- PR #8 robustness, `24c5b61`
+- PR #9 ECHO Consensus v1, `613afcf`
+- PR #10 recommendation engine, `3bfc61e`
+
+The backend scope stops here. No further historical fits, no weight search,
+and no holdout evaluation. `final-test` has not been run. The locked holdout
+still starts on 2025-12-01. Nothing is promoted, and nothing here places a
+real-money order. The historical leaderboard and the paper logs were not
+replaced by the funded-account results.
+
+What remains for the product is the website (Phase 4), from a separate design
+brief. The first experimental card can be written after the 18 December 2026
+TSX close, and only if that session's prices are in the live cache. Until
+then `recommendations/status.json` says waiting and
+`recommendations/recommendation_history.json` is empty. Synthetic examples
+stay in `recommendations/examples/`. Fitted models are cached under
+`recommendations/cache/`, which is gitignored; the weekday job stores that
+cache by the freeze manifest and commits the portfolio files. The job runs at
+22:30 UTC (17:30 Toronto in December), after the 16:00 close and after the
+13:00 close on 24 December.
+
 ## Harbinger Northwire (HN): our own news model
 
 **Done**
