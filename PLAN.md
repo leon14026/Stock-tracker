@@ -391,6 +391,19 @@ gate, on the same funded rules and the same 10 / 20 / 30 basis-point costs.
 No other weights are tried. It is not a promotion and it does not open the
 holdout. The historical leaderboard is unchanged.
 
+## Prospective recommendations (experimental)
+
+`echo-consensus-v1` is the only live card. It is the same equal-weight rule as
+the consensus account: ECHO-R seed 0, ECHO-Rank seed 0, reversal, percentile
+ranks, top five, ticker tie-break, no score gate, five slots, one round trip.
+The fit uses frozen development rows whose trades finish before 2025-12-01.
+A later close is scored only, and only after 16:00 Toronto on the last TSX
+session of that week, with that session's prices in hand. The first such
+close this schedule is 2026-12-18. Records are append-only and must be
+written before the next open. Synthetic cards live in
+`recommendations/examples/` and are not part of the real history. Nothing
+here is a promotion, and the historical leaderboard and paper logs stay put.
+
 ## Rest of the tracker
 
 - Weekly paper picks start after each Friday close. Watch the first few.

@@ -1,0 +1,46 @@
+{
+  "experimental": true,
+  "promoted": false,
+  "accounts": {
+    "consensus": {
+      "capital": 100000.0,
+      "cash": 100000.0,
+      "positions": [],
+      "equity": 100000.0,
+      "drawdown": 0.0,
+      "equity_curve": []
+    },
+    "gbm_r": {
+      "capital": 100000.0,
+      "cash": 100000.0,
+      "positions": [],
+      "equity": 100000.0,
+      "drawdown": 0.0,
+      "equity_curve": []
+    },
+    "gbm_rank": {
+      "capital": 100000.0,
+      "cash": 100000.0,
+      "positions": [],
+      "equity": 100000.0,
+      "drawdown": 0.0,
+      "equity_curve": []
+    },
+    "reversal": {
+      "capital": 100000.0,
+      "cash": 100000.0,
+      "positions": [],
+      "equity": 100000.0,
+      "drawdown": 0.0,
+      "equity_curve": []
+    },
+    "XIU": {
+      "capital": 100000.0,
+      "cash": 100000.0,
+      "positions": [],
+      "equity": 100000.0,
+      "drawdown": 0.0,
+      "equity_curve": []
+    }
+  }
+}
