@@ -22,6 +22,7 @@ import hashlib
 import json
 import os
 from datetime import datetime
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import numpy as np
@@ -35,6 +36,8 @@ VERSION = "echo-consensus-v1"
 TORONTO = ZoneInfo("America/Toronto")
 CLOSE_HOUR = 16
 OPEN_MINUTES = 9 * 60 + 30
+# TSX notice 1201: Christmas Eve 2026 closes at 13:00 Toronto, not 16:00.
+EARLY_CLOSES = {"2026-12-24": (13, 0)}
 CAPITAL = 100_000.0
 COST = 0.001
 TOP_N = 5
@@ -123,9 +126,21 @@ def week_signal(day) -> pd.Timestamp:
 
 
 def next_signal(now: datetime) -> pd.Timestamp:
-    """This week's signal close. Before 16:00 Toronto it is still ahead."""
+    """This week's signal close. Before that session's close it is still ahead."""
     local = now.astimezone(TORONTO)
     return week_signal(pd.Timestamp(local.date()))
+
+
+def session_close(day) -> datetime:
+    """When the TSX session ends. 16:00 Toronto, except listed early closes."""
+    day = pd.Timestamp(day).normalize()
+    hour, minute = EARLY_CLOSES.get(day.strftime("%Y-%m-%d"), (CLOSE_HOUR, 0))
+    return datetime(int(day.year), int(day.month), int(day.day), hour, minute, tzinfo=TORONTO)
+
+
+def session_open(day) -> datetime:
+    day = pd.Timestamp(day).normalize()
+    return datetime(int(day.year), int(day.month), int(day.day), 9, 30, tzinfo=TORONTO)
 
 
 def entry_exit(signal) -> tuple[pd.Timestamp, pd.Timestamp]:
@@ -206,12 +221,36 @@ def load_or_fit(labelled: pd.DataFrame, manifest_sha: str):
     return fitted, True
 
 
+class ScriptedScores:
+    """A stand-in scorer for tests. Scores are fixed by date and ticker.
+
+    The live command fits ECHO-R, ECHO-Rank and reversal instead. This object
+    only exists so a test can drive the same command without a multi-minute fit.
+    """
+
+    def __init__(self, by_date: dict):
+        self.by_date = {str(day): {ticker: float(score) for ticker, score in names.items()}
+                        for day, names in by_date.items()}
+        self.features = list(FEATURES)
+        self.target = "return"
+
+    def predict_proba(self, X):
+        dates = X.index.get_level_values("Date") if isinstance(X.index, pd.MultiIndex) else [None] * len(X)
+        tickers = X.index.get_level_values("ticker") if isinstance(X.index, pd.MultiIndex) else X.index
+        scores = []
+        for day, ticker in zip(dates, tickers):
+            key = pd.Timestamp(day).strftime("%Y-%m-%d") if day is not None else ""
+            scores.append(self.by_date.get(key, {}).get(ticker, 0.0))
+        column = np.asarray(scores, dtype=float)
+        return np.column_stack([np.zeros(len(column)), column])
+
+
 def score_day(fitted: dict, day: pd.DataFrame) -> dict[str, pd.Series]:
     scores = {}
+    index = day.index.get_level_values("ticker") if isinstance(day.index, pd.MultiIndex) else day.index
     for name, estimator in fitted.items():
-        cols = list(getattr(estimator, "features", FEATURES))
-        values = estimator.predict_proba(day[cols] if set(cols).issubset(day.columns) else day)[:, 1]
-        scores[name] = pd.Series(values, index=day.index)
+        values = estimator.predict_proba(day)[:, 1]
+        scores[name] = pd.Series(values, index=index)
     return scores
 
 
@@ -252,12 +291,12 @@ def build_recommendation(signal, table: pd.DataFrame, features_on_day: pd.DataFr
                          sectors: dict[str, str], recorded_at: datetime, universe_size: int) -> dict:
     chosen = top_five(table)
     entry, exit_ = entry_exit(signal)
-    names = list(table.index)
     ranking = [explain_row(ticker, table, chosen, features_on_day.loc[ticker], sectors.get(ticker, "unknown"))
                for ticker in table.sort_values(["consensus_percentile"], ascending=False).index]
     # Stable ticker order for the published ranking when percentiles tie.
     ranking.sort(key=lambda row: (-row["consensus_percentile"], row["ticker"]))
     incomplete = len(table) < universe_size or len(chosen) < TOP_N
+    component_picks = {name: component_top(table, name) if not table.empty else [] for name in COMPONENTS}
     record = {
         "model_version": VERSION,
         "experimental": True,
@@ -275,6 +314,7 @@ def build_recommendation(signal, table: pd.DataFrame, features_on_day: pd.DataFr
         "incomplete": bool(incomplete),
         "deployment": "withheld_incomplete" if incomplete else "scheduled",
         "recommended": [row for row in ranking if row["selected"]],
+        "component_picks": component_picks,
         "ranking": ranking,
         "score_note": spec()["score_kind"],
     }
@@ -286,9 +326,7 @@ def assert_before_open(record: dict) -> None:
     recorded = datetime.fromisoformat(record["recorded_at"])
     if recorded.tzinfo is None:
         recorded = recorded.replace(tzinfo=TORONTO)
-    entry = pd.Timestamp(record["entry_date"])
-    opens = datetime(entry.year, entry.month, entry.day, 9, 30, tzinfo=TORONTO)
-    if recorded >= opens:
+    if recorded >= session_open(record["entry_date"]):
         raise RecommendError("a recommendation must be recorded before the entry open")
 
 
@@ -302,7 +340,7 @@ def append_history(history: list, record: dict) -> list:
 
 def empty_accounts() -> dict:
     return {name: {"capital": CAPITAL, "cash": CAPITAL, "positions": [], "equity": CAPITAL,
-                   "drawdown": 0.0, "equity_curve": []} for name in ACCOUNTS}
+                   "drawdown": 0.0, "equity_curve": [], "entries_applied": []} for name in ACCOUNTS}
 
 
 def deployable(account: dict, entry) -> bool:
@@ -313,70 +351,104 @@ def deployable(account: dict, entry) -> bool:
     return True
 
 
-def schedule_buys(account: dict, tickers: list[str], entry, exit_, opens: dict[str, float]) -> dict:
-    """Buy equal slots from cash already free. Missing prices fail before any cash moves."""
+def _finite_price(opens: dict, ticker: str):
+    px = opens.get(ticker)
+    if px is None:
+        return None
+    try:
+        px = float(px)
+    except (TypeError, ValueError):
+        return None
+    if not np.isfinite(px) or px <= 0:
+        return None
+    return px
+
+
+def schedule_buys(account: dict, tickers: list[str], entry, exit_, opens: dict, slots: int | None = None,
+                  signal: str | None = None) -> dict:
+    """Buy equal slots. A name with no open leaves only that slot in cash."""
     if not tickers:
-        return {"deployment": "unfilled", "filled": [], "unresolved": []}
+        return {"deployment": "unfilled", "filled": [], "unfilled": []}
     if not deployable(account, entry):
-        return {"deployment": "skipped_overlap", "filled": [], "unresolved": []}
-    missing = [ticker for ticker in tickers
-               if opens.get(ticker) is None or not np.isfinite(opens.get(ticker)) or opens[ticker] <= 0]
-    if missing:
-        raise RecommendError("no entry price for " + ", ".join(missing))
-    slot_cash = account["cash"] / TOP_N
-    filled = []
+        return {"deployment": "skipped_overlap", "filled": [], "unfilled": []}
+    slot_count = TOP_N if slots is None else slots
+    slot_cash = account["cash"] / slot_count if slot_count else 0.0
+    filled, unfilled = [], []
     for ticker in tickers:
-        px = opens[ticker]
+        px = _finite_price(opens, ticker)
+        if px is None:
+            unfilled.append(ticker)
+            continue
         notional = slot_cash / (1.0 + COST)
         account["cash"] -= notional + notional * COST
         account["positions"].append({
-            "ticker": ticker, "entry": str(pd.Timestamp(entry).date()),
+            "ticker": ticker, "signal": signal, "entry": str(pd.Timestamp(entry).date()),
             "exit": str(pd.Timestamp(exit_).date()), "entry_px": px,
             "shares": notional / px, "notional": notional, "cost": notional * COST,
         })
         filled.append(ticker)
-    return {"deployment": "filled", "filled": filled, "unresolved": []}
+    _refresh_equity(account)
+    if not filled:
+        return {"deployment": "unfilled", "filled": [], "unfilled": unfilled}
+    return {"deployment": "filled", "filled": filled, "unfilled": unfilled}
 
 
-def mark_equity(account: dict, date, closes: dict[str, float]) -> None:
+def _refresh_equity(account: dict) -> None:
+    market_value = sum(position["shares"] * position["entry_px"] for position in account["positions"])
+    account["equity"] = account["cash"] + market_value
+    peak = max([account["capital"]] + [point["equity"] for point in account["equity_curve"]] + [account["equity"]])
+    account["drawdown"] = account["equity"] / peak - 1.0
+
+
+def mark_equity(account: dict, date, closes: dict) -> None:
+    """Mark one session. Every price is checked before any cash moves.
+
+    A second call for the same date does nothing, so a retry cannot sell twice.
+    """
+    date_s = str(pd.Timestamp(date).date())
+    if any(point["date"] == date_s for point in account["equity_curve"]):
+        return
+    plan = []
+    for position in account["positions"]:
+        px = _finite_price(closes, position["ticker"])
+        exiting = pd.Timestamp(date) >= pd.Timestamp(position["exit"])
+        if px is None:
+            kind = "exit close" if exiting else "mark"
+            raise RecommendError(f"{position['ticker']} has no {kind}")
+        plan.append((position, px, exiting))
     still = []
-    for position in list(account["positions"]):
-        if pd.Timestamp(date) >= pd.Timestamp(position["exit"]):
-            px = closes.get(position["ticker"])
-            if px is None or not np.isfinite(px):
-                raise RecommendError(f"{position['ticker']} has no exit close")
+    market_value = 0.0
+    for position, px, exiting in plan:
+        if exiting:
             account["cash"] += position["shares"] * px
             continue
-        still.append(position)
-    market_value = 0.0
-    for position in still:
-        px = closes.get(position["ticker"])
-        if px is None or not np.isfinite(px):
-            raise RecommendError(f"{position['ticker']} has no mark")
         market_value += position["shares"] * px
+        still.append(position)
     account["positions"] = still
     account["equity"] = account["cash"] + market_value
     peak = max([account["capital"]] + [point["equity"] for point in account["equity_curve"]] + [account["equity"]])
     account["drawdown"] = account["equity"] / peak - 1.0
-    account["equity_curve"].append({"date": str(pd.Timestamp(date).date()), "equity": account["equity"],
-                                               "drawdown": account["drawdown"]})
+    account["equity_curve"].append({"date": date_s, "equity": account["equity"], "drawdown": account["drawdown"]})
 
 
 def readiness(now: datetime, prices_last, signal) -> tuple[str, str]:
     local = now.astimezone(TORONTO)
     signal = pd.Timestamp(signal)
-    close = datetime(signal.year, signal.month, signal.day, CLOSE_HOUR, tzinfo=TORONTO)
+    close = session_close(signal)
     if local < close:
         return "waiting", f"the {signal.date()} close has not happened"
-    if prices_last is None or pd.Timestamp(prices_last) < signal:
+    if prices_last is None or pd.Timestamp(prices_last).normalize() < signal.normalize():
         return "stale", f"prices do not include the {signal.date()} close"
     return "ready", ""
 
 
-def metadata(holdout: str) -> dict:
+def metadata(holdout: str, now: datetime | None = None) -> dict:
     body = spec()
     body["holdout_start"] = holdout
-    body["next_scheduled_signal"] = "2026-12-18"
+    body["session_open"] = "09:30 America/Toronto"
+    body["session_close"] = "16:00 America/Toronto; 13:00 on 2026-12-24"
+    if now is not None:
+        body["next_scheduled_signal"] = str(next_signal(now).date())
     return body
 
 
@@ -409,12 +481,286 @@ def synthetic_example() -> dict:
     }
 
 
+def _plain(value):
+    if isinstance(value, dict):
+        return {str(key): _plain(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_plain(item) for item in value]
+    if isinstance(value, (np.floating, float)):
+        return float(value)
+    if isinstance(value, (np.integer,)) and not isinstance(value, bool):
+        return int(value)
+    if isinstance(value, (pd.Timestamp, datetime)):
+        return str(value)
+    return value
+
+
 def write_json(directory: Path, name: str, body) -> None:
     directory.mkdir(parents=True, exist_ok=True)
     path = directory / name
     temporary = directory / (name + ".tmp")
-    temporary.write_text(json.dumps(body, indent=2) + "\n")
+    temporary.write_text(json.dumps(_plain(body), indent=2) + "\n")
     os.replace(temporary, path)
+
+
+def _read_json(path: Path, default):
+    if not path.exists():
+        return default
+    return json.loads(path.read_text())
+
+
+def _bar(df: pd.DataFrame, day):
+    if df is None or df.empty:
+        return None
+    day = pd.Timestamp(day).normalize()
+    index = pd.DatetimeIndex(pd.to_datetime(df.index)).tz_localize(None).normalize()
+    hits = np.flatnonzero(index == day)
+    if len(hits) == 0:
+        return None
+    return df.iloc[int(hits[-1])]
+
+
+def _field(df: pd.DataFrame, day, column: str):
+    row = _bar(df, day)
+    if row is None or column not in row.index:
+        return None
+    return row[column]
+
+
+def prices_through(bars: dict | None):
+    if not bars:
+        return None
+    last = None
+    for frame in bars.values():
+        if frame is None or len(frame) == 0:
+            continue
+        stamp = pd.Timestamp(frame.index.max()).tz_localize(None).normalize()
+        last = stamp if last is None or stamp > last else last
+    return last
+
+
+def missing_on(bars: dict, day, tickers: list[str]) -> list[str]:
+    missing = []
+    for ticker in tickers:
+        close = _field(bars.get(ticker), day, "Close")
+        if _finite_price({ticker: close}, ticker) is None:
+            missing.append(ticker)
+    return missing
+
+
+def ticker_of(stem: str) -> str:
+    if "." in stem:
+        return stem
+    if stem.endswith("_TO"):
+        return stem[:-3] + ".TO"
+    return stem
+
+
+def load_price_dir(path: Path) -> tuple[dict, pd.DataFrame]:
+    bars = {}
+    market = None
+    for csv in sorted(Path(path).glob("*.csv")):
+        frame = pd.read_csv(csv, index_col="Date", parse_dates=True)
+        frame.index = pd.DatetimeIndex(pd.to_datetime(frame.index)).tz_localize(None)
+        frame.index.name = "Date"
+        ticker = ticker_of(csv.stem)
+        bars[ticker] = frame
+        if ticker == "XIU.TO":
+            market = frame
+    if market is None:
+        raise RecommendError("prices are missing XIU.TO")
+    return bars, market
+
+
+def load_default_bars():
+    """Live cache when it exists, otherwise the frozen research tape."""
+    from . import data, freeze
+    try:
+        bars, market = data.load_cached(data.load_universe())
+        bars = dict(bars)
+        if market is not None:
+            bars["XIU.TO"] = market
+        return bars, market
+    except FileNotFoundError:
+        pass
+    try:
+        bars, market, _manifest = freeze.load()
+        bars = dict(bars)
+        if market is not None:
+            bars["XIU.TO"] = market
+        return bars, market
+    except Exception:
+        return None, None
+
+
+def fit_frozen(manifest_sha: str | None = None) -> dict:
+    """Fit on development rows only. Live bars are never part of this frame."""
+    from . import features, freeze
+    bars, market, manifest = freeze.load()
+    labelled = training_frame(
+        features.build_dataset(bars, market, cost=COST, hold_days=HOLD_DAYS, peers=features.load_peers()),
+        manifest["holdout_start"], HOLD_DAYS)
+    if labelled.empty:
+        raise RecommendError("no development rows are available to fit")
+    fitted, _trained = load_or_fit(labelled, manifest_sha or manifest["manifest_sha256"])
+    return fitted
+
+
+def _ensure_account(account: dict) -> dict:
+    account.setdefault("entries_applied", [])
+    account.setdefault("equity_curve", [])
+    account.setdefault("positions", [])
+    return account
+
+
+def load_state(directory: Path) -> tuple[list, dict, list]:
+    history = _read_json(directory / "recommendation_history.json", [])
+    history = [row for row in history if not row.get("synthetic")]
+    portfolio = _read_json(directory / "portfolio.json", None)
+    if not portfolio or portfolio.get("synthetic"):
+        portfolio = {"experimental": True, "promoted": False, "real_money": False,
+                     "model_version": VERSION, "accounts": empty_accounts()}
+    accounts = portfolio.setdefault("accounts", empty_accounts())
+    for name in ACCOUNTS:
+        accounts.setdefault(name, empty_accounts()[name])
+        _ensure_account(accounts[name])
+    transactions = _read_json(directory / "transactions.json", [])
+    if not isinstance(transactions, list) or (transactions and transactions[0].get("synthetic")):
+        transactions = []
+    return history, portfolio, transactions
+
+
+def write_status(directory: Path, now: datetime, status: str, signal, reason: str) -> None:
+    write_json(directory, "status.json", {
+        "model_version": VERSION, "experimental": True, "promoted": False, "real_money": False,
+        "status": status, "signal": None if signal is None else str(pd.Timestamp(signal).date()),
+        "reason": reason, "as_of": now.astimezone(TORONTO).isoformat(),
+    })
+
+
+def performance_view(accounts: dict) -> dict:
+    return {
+        "experimental": True, "promoted": False, "real_money": False, "model_version": VERSION,
+        "accounts": {
+            name: {"capital": account["capital"], "cash": account["cash"], "equity": account["equity"],
+                   "drawdown": account["drawdown"], "open_positions": len(account["positions"]),
+                   "equity_curve": account["equity_curve"]}
+            for name, account in accounts.items()
+        },
+    }
+
+
+def save_state(directory: Path, history, portfolio, transactions, now: datetime) -> None:
+    write_json(directory, "recommendation_history.json", history)
+    write_json(directory, "portfolio.json", portfolio)
+    write_json(directory, "transactions.json", transactions)
+    write_json(directory, "performance.json", performance_view(portfolio["accounts"]))
+    from . import config as cfg
+    write_json(directory, "model_metadata.json", metadata(str(cfg.load()["holdout_start"].date()), now))
+
+
+def _tx(transactions: list, account: str, kind: str, signal: str, **extra) -> None:
+    row = {"account": account, "kind": kind, "signal": signal, **extra}
+    row["id"] = hashlib.sha256(json.dumps(row, sort_keys=True, default=str).encode()).hexdigest()[:16]
+    if any(item["id"] == row["id"] for item in transactions):
+        return
+    transactions.append(row)
+
+
+def _due_marks(account: dict, now: datetime) -> list[pd.Timestamp]:
+    if not account["positions"] and not account["equity_curve"]:
+        return []
+    if account["equity_curve"]:
+        start = pd.Timestamp(account["equity_curve"][-1]["date"]) + pd.Timedelta(days=1)
+    else:
+        start = min(pd.Timestamp(position["entry"]) for position in account["positions"])
+    days = []
+    day = pd.Timestamp(start).normalize()
+    last = pd.Timestamp(now.astimezone(TORONTO).date())
+    while day <= last:
+        if is_trading_day(day) and now.astimezone(TORONTO) >= session_close(day):
+            days.append(day)
+        day += pd.Timedelta(days=1)
+    return days
+
+
+def apply_entries(portfolio: dict, transactions: list, history: list, bars: dict, now: datetime) -> None:
+    accounts = portfolio["accounts"]
+    for record in history:
+        if record.get("synthetic"):
+            continue
+        entry = pd.Timestamp(record["entry_date"])
+        if now.astimezone(TORONTO) < session_open(entry):
+            continue
+        signal = record["signal_date"]
+        for name in ("consensus", "gbm_r", "gbm_rank", "reversal"):
+            account = accounts[name]
+            if signal in account["entries_applied"]:
+                continue
+            if record.get("deployment") == "withheld_incomplete":
+                account["entries_applied"].append(signal)
+                _tx(transactions, name, "withheld", signal, entry=record["entry_date"])
+                continue
+            tickers = ([row["ticker"] for row in record["recommended"]] if name == "consensus"
+                        else list(record.get("component_picks", {}).get(name, [])))
+            opens = {ticker: _field(bars.get(ticker), entry, "Open") for ticker in tickers}
+            result = schedule_buys(account, tickers, entry, record["exit_date"], opens, signal=signal)
+            account["entries_applied"].append(signal)
+            _tx(transactions, name, result["deployment"], signal, entry=record["entry_date"],
+                filled=result["filled"], unfilled=result["unfilled"])
+        xiu = accounts["XIU"]
+        if signal in xiu["entries_applied"]:
+            continue
+        filled = any(position.get("signal") == signal for position in accounts["consensus"]["positions"])
+        if not filled:
+            xiu["entries_applied"].append(signal)
+            _tx(transactions, "XIU", "skipped", signal, entry=record["entry_date"])
+            continue
+        opens = {"XIU.TO": _field(bars.get("XIU.TO"), entry, "Open")}
+        result = schedule_buys(xiu, ["XIU.TO"], entry, record["exit_date"], opens, slots=1, signal=signal)
+        xiu["entries_applied"].append(signal)
+        _tx(transactions, "XIU", result["deployment"], signal, entry=record["entry_date"],
+            filled=result["filled"], unfilled=result["unfilled"])
+
+
+def apply_marks(portfolio: dict, transactions: list, bars: dict, now: datetime) -> None:
+    for name, account in portfolio["accounts"].items():
+        for day in _due_marks(account, now):
+            closes = {position["ticker"]: _field(bars.get(position["ticker"]), day, "Close")
+                      for position in account["positions"]}
+            mark_equity(account, day, closes)
+            _tx(transactions, name, "mark", str(day.date()), date=str(day.date()),
+                equity=account["equity"], cash=account["cash"])
+
+
+def score_signal(fitted: dict, bars: dict, market: pd.DataFrame, signal, recorded_at: datetime) -> dict:
+    from . import features, model
+    stocks = {ticker: frame for ticker, frame in bars.items() if ticker != "XIU.TO"}
+    data = features.build_dataset(stocks, market, cost=COST, hold_days=HOLD_DAYS, peers=features.load_peers())
+    day = model.day_rows(data, pd.Timestamp(signal).normalize())
+    if day.empty:
+        raise RecommendError(f"no feature rows on {pd.Timestamp(signal).date()}")
+    table = rank_table(score_day(fitted, day))
+    features_on_day = day.copy()
+    features_on_day.index = features_on_day.index.droplevel("Date")
+    sectors = features.load_peers()
+    return build_recommendation(signal, table, features_on_day, sectors, recorded_at, len(stocks))
+
+
+def publish_card(directory: Path, history: list, fitted, bars, market, signal, now: datetime) -> tuple[str, str]:
+    """Append one card. A second call for the same close keeps the first record."""
+    signal_s = str(pd.Timestamp(signal).date())
+    if any(row.get("signal_date") == signal_s for row in history):
+        return "published", "already recorded"
+    universe = [ticker for ticker in bars if ticker != "XIU.TO"]
+    missing = missing_on(bars, signal, universe + ["XIU.TO"])
+    if missing:
+        return "stale", "incomplete session: " + ", ".join(missing)
+    models_for = fitted if fitted is not None else fit_frozen()
+    record = score_signal(models_for, bars, market, signal, now)
+    append_history(history, record)
+    write_json(directory, "latest_recommendations.json", record)
+    return "published", ""
 
 
 def write_examples(directory: Path | None = None) -> Path:
@@ -428,31 +774,40 @@ def write_examples(directory: Path | None = None) -> Path:
     return directory
 
 
-def publish_waiting(directory: Path, now: datetime, reason: str) -> None:
-    write_json(directory, "latest_recommendations.json", {
-        "model_version": VERSION, "experimental": True, "promoted": False, "real_money": False,
-        "synthetic": False, "status": "waiting", "reason": reason,
-        "as_of": now.astimezone(TORONTO).isoformat(),
-    })
-    history_path = directory / "recommendation_history.json"
-    if not history_path.exists():
-        write_json(directory, "recommendation_history.json", [])
-    if not (directory / "portfolio.json").exists():
-        accounts = empty_accounts()
-        write_json(directory, "portfolio.json", {"experimental": True, "promoted": False, "accounts": accounts})
-        write_json(directory, "performance.json", {"experimental": True, "promoted": False, "accounts": accounts})
-    write_json(directory, "model_metadata.json", metadata("2025-12-01"))
+def run(now: datetime | None = None, directory: Path | None = None, bars: dict | None = None,
+        market: pd.DataFrame | None = None, fitted: dict | None = None) -> dict:
+    """Score the week's close once it has happened, then fill and mark the book.
 
-
-def run(now: datetime | None = None, directory: Path | None = None) -> dict:
-    """Write the website files. A real record is added only after the weekly close,
-    with that close's prices in hand. December 18, 2026 is the next such close."""
+    Readiness is written to status.json. latest_recommendations.json is only
+    the last real card, so a later waiting run cannot replace it.
+    """
     now = now or datetime.now(TORONTO)
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=TORONTO)
     directory = directory or REAL_DIR
     signal = next_signal(now)
+    history, portfolio, transactions = load_state(directory)
     status, reason = readiness(now, None, signal)
-    # Prices are checked by the caller when a live cache exists. This default
-    # refuses until a close and a price file are both supplied via `record`.
-    publish_waiting(directory, now, reason or f"next weekly close is {signal.date()}")
+    need_prices = bool(history) or status != "waiting"
+    if need_prices and bars is None:
+        bars, market = load_default_bars()
+    if bars is not None:
+        status, reason = readiness(now, prices_through(bars), signal)
+    error = None
+    try:
+        if status == "ready":
+            if bars is None or market is None:
+                status, reason = "stale", "no prices are available for this close"
+            else:
+                status, reason = publish_card(directory, history, fitted, bars, market, signal, now)
+        if bars is not None and history:
+            apply_entries(portfolio, transactions, history, bars, now)
+            apply_marks(portfolio, transactions, bars, now)
+    except RecommendError as exc:
+        error = str(exc)
+        status, reason = "error", error
+    save_state(directory, history, portfolio, transactions, now)
+    write_status(directory, now, status, signal, reason)
     write_examples(directory / "examples")
-    return {"status": status, "signal": str(signal.date()), "reason": reason}
+    return {"status": status, "signal": str(signal.date()), "reason": reason,
+            "error": error}

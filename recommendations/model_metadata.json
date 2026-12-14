@@ -30,5 +30,7 @@
   },
   "training_policy": "Fit once on frozen development rows whose trades finish before the locked holdout. Bars after that are used only to score a close that has already happened.",
   "holdout_start": "2025-12-01",
+  "session_open": "09:30 America/Toronto",
+  "session_close": "16:00 America/Toronto; 13:00 on 2026-12-24",
   "next_scheduled_signal": "2026-12-18"
 }

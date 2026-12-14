@@ -397,12 +397,16 @@ holdout. The historical leaderboard is unchanged.
 the consensus account: ECHO-R seed 0, ECHO-Rank seed 0, reversal, percentile
 ranks, top five, ticker tie-break, no score gate, five slots, one round trip.
 The fit uses frozen development rows whose trades finish before 2025-12-01.
-A later close is scored only, and only after 16:00 Toronto on the last TSX
-session of that week, with that session's prices in hand. The first such
-close this schedule is 2026-12-18. Records are append-only and must be
-written before the next open. Synthetic cards live in
-`recommendations/examples/` and are not part of the real history. Nothing
-here is a promotion, and the historical leaderboard and paper logs stay put.
+A later close is scored only after that session's TSX close (16:00 Toronto,
+13:00 on 2026-12-24) on the last session of the week, and only when every
+name has that session's bar. The first such close is 2026-12-18.
+`status.json` carries readiness. `latest_recommendations.json` is only the
+last real card, so a later waiting run does not replace it. Records are
+append-only and must be written before the next open. Fills, marks and XIU
+are stored on the accounts and in `transactions.json`; a retry does not buy
+or sell twice. A name with no open leaves that slot in cash. Synthetic cards
+live in `recommendations/examples/` and are not part of the real history.
+Nothing here is a promotion, and the historical leaderboard and paper logs stay put.
 
 ## Rest of the tracker
 
