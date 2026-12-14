@@ -85,6 +85,33 @@ def test_drop_features_is_what_the_model_is_fit_on(monkeypatch):
     assert seen["cols"] == ["ret_5d"]
 
 
+def test_the_calendar_includes_the_holding_week_and_matches_the_ledger():
+    days, bars, market = _world()
+    preds = _preds([("2024-01-05", "AAA.TO", 0.9)])
+    account = replay.replay(preds, bars, market, hold_days=5, top_n=1, cost=0.0,
+                            holdout_start=pd.Timestamp("2024-02-01"))
+    signal = pd.Timestamp("2024-01-05")
+    exit_ = pd.Timestamp("2024-01-12")
+    short = study.development_weeks(market, signal, signal, pd.Timestamp("2024-02-01"))
+    full = study.development_weeks(market, signal, account["daily"].index.max(),
+                                   pd.Timestamp("2024-02-01"))
+    assert exit_ not in short
+    assert exit_ in full
+    weeks = study.weeks_from_equity(account["daily"], account["stats"]["capital"], full)
+    study.assert_reconciles("echo", account, weeks)
+    short_weeks = study.weeks_from_equity(account["daily"], account["stats"]["capital"], short)
+    compounded = float((1 + short_weeks).prod() - 1)
+    assert compounded != pytest.approx(account["stats"]["total_return"])
+
+
+def test_an_unresolved_exit_fails_the_evaluation():
+    account = {"stats": {"capital": 100.0, "ending_equity": 100.0, "unresolved_exits": 1},
+               "daily": pd.DataFrame({"equity": [100.0]}),
+               "ledger": pd.DataFrame({"status": ["unresolved_exit"]})}
+    with pytest.raises(replay.ReplayError, match="unresolved"):
+        study.assert_reconciles("echo", account, pd.Series([0.0]))
+
+
 def test_paired_weeks_keep_cash_weeks_the_other_account_did_not_mark():
     idx = pd.bdate_range("2024-01-05", periods=3, freq="W-FRI")
     echo = pd.Series([0.01, 0.02], index=idx[:2])

@@ -111,8 +111,12 @@ def discordant(a_ledger, b_ledger, capital: float) -> dict:
 
 
 def development_weeks(market: pd.DataFrame, start, end, holdout) -> pd.DatetimeIndex:
-    """One week-end calendar for every account, from the first scored session
-    through the last, stopping before the holdout."""
+    """Week-ends from the first scored session through the last funded mark.
+
+    `end` is the last day the account still holds a position, not the last
+    signal date. The signal is a Friday; the sale is the Friday after. The
+    calendar stops strictly before the holdout.
+    """
     cal = pd.DatetimeIndex(pd.to_datetime(market.index)).sort_values()
     if holdout is not None:
         cal = cal[cal < pd.Timestamp(holdout)]
@@ -120,6 +124,41 @@ def development_weeks(market: pd.DataFrame, start, end, holdout) -> pd.DatetimeI
     if len(cal) == 0:
         return pd.DatetimeIndex([])
     return backtest.weekly_signal_dates(cal)
+
+
+def weeks_from_equity(daily: pd.DataFrame, capital: float, calendar: pd.DatetimeIndex) -> pd.Series:
+    """Account return at each common week-end, from the equity curve.
+
+    Before the first mark the account is still the starting cash. After the
+    last mark it stays at the ending equity, so a later week-end is a cash week.
+    """
+    prev = float(capital)
+    equity = daily["equity"] if len(daily) else pd.Series(dtype=float)
+    out = {}
+    for day in pd.DatetimeIndex(calendar):
+        have = equity.index[equity.index <= day] if len(equity) else []
+        value = float(capital) if len(have) == 0 else float(equity.loc[have[-1]])
+        out[day] = value / prev - 1.0
+        prev = value
+    return pd.Series(out, dtype=float)
+
+
+def assert_reconciles(name: str, account: dict, weeks: pd.Series) -> None:
+    """Compounded weekly returns must equal the ledger's ending equity."""
+    unresolved = int(account["stats"].get("unresolved_exits") or 0)
+    ledger = account.get("ledger")
+    if ledger is not None and len(ledger) and (ledger["status"] == "unresolved_exit").any():
+        unresolved = max(unresolved, int((ledger["status"] == "unresolved_exit").sum()))
+    if unresolved:
+        raise replay.ReplayError(
+            f"{name} has {unresolved} unresolved exits; those positions were bought "
+            "and cannot be left out of the result")
+    compounded = float((1.0 + weeks.fillna(0.0)).prod() - 1.0)
+    book = account["stats"]["ending_equity"] / account["stats"]["capital"] - 1.0
+    if abs(compounded - book) > 1e-6:
+        raise replay.ReplayError(
+            f"{name} weekly returns compound to {compounded:.6f} "
+            f"but the ledger ended at {book:.6f}")
 
 
 def align_weeks(series: pd.Series, calendar: pd.DatetimeIndex) -> pd.Series:
@@ -413,10 +452,12 @@ def build(settings, bars, market, directory: Path | None = None) -> dict:
                 })
     echo_frame = _load_preds(primary_paths["gbm_r"])
     scored_dates = echo_frame.index.get_level_values("Date")
-    calendar = development_weeks(market, scored_dates.min(), scored_dates.max(),
+    last_mark = max(acc["daily"].index.max() for acc in accounts.values() if len(acc["daily"]))
+    calendar = development_weeks(market, scored_dates.min(), last_mark,
                                  settings.get("holdout_start"))
-    for acc in accounts.values():
-        acc["week_returns"] = align_weeks(acc["week_returns"], calendar)
+    for name, acc in accounts.items():
+        acc["week_returns"] = weeks_from_equity(acc["daily"], acc["stats"]["capital"], calendar)
+        assert_reconciles(name, acc, acc["week_returns"])
     report = summarise(accounts, extras)
     files = {}
     for name, path in primary_paths.items():
@@ -433,7 +474,7 @@ def build(settings, bars, market, directory: Path | None = None) -> dict:
             files[path.name] = prediction_record(path, {"model": name, "seed": 0, "drop": list(ABLATION)})
     report["prediction_files"] = files
     report["week_calendar"] = [str(pd.Timestamp(d).date()) for d in calendar]
-    report["week_returns"] = {name: [None if pd.isna(v) else round(float(v), 8)
+    report["week_returns"] = {name: [None if pd.isna(v) else round(float(v), 12)
                                      for v in acc["week_returns"]]
                               for name, acc in accounts.items()}
     report["eligibility"] = audit_eligibility(
@@ -444,15 +485,30 @@ def build(settings, bars, market, directory: Path | None = None) -> dict:
         "revision": replay._git_rev(),
         "xiu_cost_convention": replay.XIU_CONVENTION,
         "cost_convention": "one round trip charged on the entry notional; the leaderboard is unchanged",
+        "evaluation_calendar_end": str(pd.Timestamp(calendar.max()).date()) if len(calendar) else None,
     }
+    report["_accounts"] = accounts
     return report
+
+
+def save_accounts(accounts: dict, directory: Path | None = None) -> Path:
+    """Daily equity and the trade ledger for an independent check of the totals."""
+    directory = (directory or OUT) / "accounts"
+    directory.mkdir(parents=True, exist_ok=True)
+    for name, acc in accounts.items():
+        acc["daily"].to_csv(directory / f"{name}_daily.csv")
+        acc["ledger"].to_csv(directory / f"{name}_ledger.csv", index=False)
+    return directory
 
 
 def save_report(report: dict, directory: Path | None = None) -> Path:
     directory = directory or OUT
     directory.mkdir(parents=True, exist_ok=True)
+    accounts = report.pop("_accounts", None)
     path = directory / "comparison.json"
     path.write_text(json.dumps(report, indent=2) + "\n")
+    if accounts:
+        save_accounts(accounts, directory)
     return path
 
 

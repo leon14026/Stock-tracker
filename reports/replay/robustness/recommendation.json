@@ -6,16 +6,16 @@
   "seed_stability": "not_evaluated",
   "half_intervals": {
     "first_half": {
-      "weeks": 129,
-      "mean": 0.0005074982170542642,
-      "ci_lo": -0.004896511319767441,
-      "ci_hi": 0.005698864707364338
+      "weeks": 130,
+      "mean": 0.0005038979674846148,
+      "ci_lo": -0.004940278246635385,
+      "ci_hi": 0.005626928109552692
     },
     "second_half": {
       "weeks": 130,
-      "mean": -0.00040896476923076936,
-      "ci_lo": -0.004109976474999999,
-      "ci_hi": 0.0038924166980769223
+      "mean": -4.786946341538444e-05,
+      "ci_lo": -0.004209366627962308,
+      "ci_hi": 0.0037404624602282643
     }
   },
   "decision": "No model is nominated. Keep reversal and the other baselines. Do not promote anything into paper trading from this study.",
@@ -56,62 +56,62 @@
   "uncertainty": {
     "blocks": {
       "2": {
-        "ci_lo": -0.003219473707528957,
-        "ci_hi": 0.003256448813706563
+        "ci_lo": -0.0031291288084238453,
+        "ci_hi": 0.0032625123514259608
       },
       "4": {
-        "ci_lo": -0.003267980859073359,
-        "ci_hi": 0.003374859219111967
+        "ci_lo": -0.003212439776296058,
+        "ci_hi": 0.003360604009995288
       },
       "8": {
-        "ci_lo": -0.003202720519305019,
-        "ci_hi": 0.00351796594111969
+        "ci_lo": -0.0032486426558128844,
+        "ci_hi": 0.003437697773611056
       }
     },
-    "mean_without_best_weeks": -0.0011715964173228343,
+    "mean_without_best_weeks": -0.0009827593500745097,
     "best_weeks_removed": 5
   },
   "sector_cap": 0.5,
   "regimes": {
     "paired_difference": {
-      "weeks": 259,
-      "first_half_mean": 0.0005074982170542642,
-      "second_half_mean": -0.00040896476923076936,
+      "weeks": 260,
+      "first_half_mean": 0.0005038979674846148,
+      "second_half_mean": -4.786946341538444e-05,
       "after_xiu_down": {
         "weeks": 85,
-        "mean": -0.004153873647058823
+        "mean": -0.0041538739877999995
       },
       "after_xiu_up": {
-        "weeks": 174,
-        "mean": 0.00209989143678161
+        "weeks": 175,
+        "mean": 0.0023563599685257146
       }
     },
     "echo_r": {
-      "weeks": 259,
-      "first_half_mean": 0.005739297674418604,
-      "second_half_mean": 0.003358854461538462,
+      "weeks": 260,
+      "first_half_mean": 0.005719131907353846,
+      "second_half_mean": 0.003870167943792307,
       "after_xiu_down": {
         "weeks": 85,
-        "mean": -0.0050204450588235295
+        "mean": -0.005020445054635295
       },
       "after_xiu_up": {
-        "weeks": 174,
-        "mean": 0.009217001781609196
+        "weeks": 175,
+        "mean": 0.009561981773102857
       }
     },
     "reversal": {
-      "weeks": 259,
-      "first_half_mean": 0.005231799457364341,
-      "second_half_mean": 0.00376781923076923,
+      "weeks": 260,
+      "first_half_mean": 0.005215233939869231,
+      "second_half_mean": 0.003918037407207693,
       "after_xiu_down": {
         "weeks": 85,
-        "mean": -0.000866571411764706
+        "mean": -0.0008665710668352949
       },
       "after_xiu_up": {
-        "weeks": 174,
-        "mean": 0.007117110344827586
+        "weeks": 175,
+        "mean": 0.007205621804577143
       }
     }
   },
-  "primary_weeks": 259
+  "primary_weeks": 260
 }
