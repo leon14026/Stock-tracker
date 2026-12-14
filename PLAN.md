@@ -348,6 +348,27 @@ planned exit, because that day's close cannot pay for that morning's open.
 Unfilled slots stay in cash. The locked holdout is refused. Nothing here
 changes paper-trading defaults or runs `final-test`.
 
+## Funded comparison: does ECHO beat reversal?
+
+Decided before reading the new results. Development period only. The locked
+holdout is not opened, and a result does not change paper trading.
+
+- Same funded account for ECHO-R (`gbm_r`), ECHO-Rank (`gbm_rank`), the plain
+  boosted classifier (`gbm`) and the reversal rule. No score gate. Five equal
+  slots. Primary cost 10 basis points, with 20 and 30 as stress.
+- Primary question: ECHO-R minus reversal on paired weekly funded returns,
+  cash weeks included. One moving-block interval, blocks of 4 weeks, 95%,
+  seed 0. Beating XIU over the same entry open and exit close is reported
+  separately.
+- Seeds 0–4 for every model that uses a seed. One extra account averages
+  those scores before the names are chosen. Reversal has no seed.
+- Ablation refits ECHO-R and ECHO-Rank without `ret_1d` and `rank_ret_1d`.
+  Reversal is that signal, so it is not refit without it.
+- Price nudges reuse the reproducibility study's largest level (1e-4): two
+  noise replicates and one re-adjustment-style step, for the ECHO models and
+  reversal. Overlap is the weekly Jaccard of the baskets.
+- `promoted` stays false. Prospective paper trading is a later, separate decision.
+
 ## Rest of the tracker
 
 - Weekly paper picks start after each Friday close. Watch the first few.

@@ -16,3 +16,4 @@ reports/*
 !reports/news_state.json
 !reports/gdelt_state.json
 !reports/forecasts/
+!reports/replay/
