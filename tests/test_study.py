@@ -3,6 +3,7 @@ They do not train on the frozen prices and they do not promote a model."""
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from stocktracker import model, replay, study
 from stocktracker.features import TARGET, TARGET_RET
@@ -84,11 +85,65 @@ def test_drop_features_is_what_the_model_is_fit_on(monkeypatch):
     assert seen["cols"] == ["ret_5d"]
 
 
-def test_the_job_list_covers_seeds_ablation_and_perturbations():
+def test_the_calendar_includes_the_holding_week_and_matches_the_ledger():
+    days, bars, market = _world()
+    preds = _preds([("2024-01-05", "AAA.TO", 0.9)])
+    account = replay.replay(preds, bars, market, hold_days=5, top_n=1, cost=0.0,
+                            holdout_start=pd.Timestamp("2024-02-01"))
+    signal = pd.Timestamp("2024-01-05")
+    exit_ = pd.Timestamp("2024-01-12")
+    short = study.development_weeks(market, signal, signal, pd.Timestamp("2024-02-01"))
+    full = study.development_weeks(market, signal, account["daily"].index.max(),
+                                   pd.Timestamp("2024-02-01"))
+    assert exit_ not in short
+    assert exit_ in full
+    weeks = study.weeks_from_equity(account["daily"], account["stats"]["capital"], full)
+    study.assert_reconciles("echo", account, weeks)
+    short_weeks = study.weeks_from_equity(account["daily"], account["stats"]["capital"], short)
+    compounded = float((1 + short_weeks).prod() - 1)
+    assert compounded != pytest.approx(account["stats"]["total_return"])
+
+
+def test_an_unresolved_exit_fails_the_evaluation():
+    account = {"stats": {"capital": 100.0, "ending_equity": 100.0, "unresolved_exits": 1},
+               "daily": pd.DataFrame({"equity": [100.0]}),
+               "ledger": pd.DataFrame({"status": ["unresolved_exit"]})}
+    with pytest.raises(replay.ReplayError, match="unresolved"):
+        study.assert_reconciles("echo", account, pd.Series([0.0]))
+
+
+def test_paired_weeks_keep_cash_weeks_the_other_account_did_not_mark():
+    idx = pd.bdate_range("2024-01-05", periods=3, freq="W-FRI")
+    echo = pd.Series([0.01, 0.02], index=idx[:2])
+    rev = pd.Series([0.0], index=idx[1:2])
+    paired = study.paired_weeks(echo, rev, idx)
+    assert paired["weeks"] == 3
+    # The last week is cash for both, so it does not add a gap.
+    # The first week exists only for ECHO and counts in full.
+    assert paired["mean_diff"] == pytest.approx((0.01 + 0.02 + 0.0) / 3)
+
+
+def test_frozen_prices_are_required(monkeypatch):
+    monkeypatch.setattr("stocktracker.freeze.exists", lambda: False)
+    with pytest.raises(replay.ReplayError, match="frozen"):
+        study.require_frozen({})
+
+
+def test_a_name_with_a_price_but_no_score_is_reported_and_not_refit():
+    days = pd.bdate_range("2024-01-05", periods=2)
+    bars = {t: pd.DataFrame({"Close": 1.0}, index=days) for t in ("AAA.TO", "BBB.TO", "CCC.TO")}
+    idx = pd.MultiIndex.from_tuples([(days[0], "AAA.TO"), (days[0], "BBB.TO")], names=["Date", "ticker"])
+    preds = pd.DataFrame({"prob": [0.2, 0.9]}, index=idx)
+    found = study.audit_eligibility(preds, bars, top_n=2)
+    assert found["dates_with_unscored_names"] == 1
+    assert found["material"] is False
+
+
+def test_the_job_list_is_the_reduced_grid():
     paths = [j["path"] for j in study.jobs()]
-    assert any(p.endswith("gbm_r-s4.csv.gz") for p in paths)
-    assert any(p.endswith("reversal-s0.csv.gz") for p in paths)
-    assert not any(p.endswith("reversal-s1.csv.gz") for p in paths)
-    assert any("ablate" in p and "gbm_rank" in p for p in paths)
-    assert any("noise-1e-04" in p and "gbm_r" in p for p in paths)
+    assert any(p.endswith("gbm-s4.csv.gz") for p in paths)
+    assert any(p.endswith("gbm_r-s0.csv.gz") for p in paths)
+    assert not any(p.endswith("gbm_r-s1.csv.gz") for p in paths)
+    assert any(p.endswith("gbm_rank-s0-ablate.csv.gz") for p in paths)
+    assert not any("noise" in p for p in paths)
     assert study.PROTOCOL["promoted"] is False

@@ -18,6 +18,7 @@
     python -m stocktracker gdelt-history  one-off GDELT daily-file backfill (not the search API)
     python -m stocktracker replay         one funded account from saved scores (not the old backtest)
     python -m stocktracker study          ECHO vs reversal on that account (does not promote)
+    python -m stocktracker robustness    regimes, sectors, uncertainty; nomination is not promotion
     python -m stocktracker build-site     write the static site to site/
     python -m stocktracker demo           offline demo on fake data
 
@@ -31,7 +32,7 @@ import argparse
 import pandas as pd
 
 from . import (audit, backtest, coverage, data, echo, evaluate, features, fingerprint, foundation, freeze,
-               gdelt, marketcall, model, news, paper, replay, repro, site, study, synthetic)
+               gdelt, marketcall, model, news, paper, replay, repro, robustness, site, study, synthetic)
 from . import config as cfg
 
 DISCLAIMER = ("Educational paper-trading output, not financial advice. "
@@ -333,6 +334,19 @@ def cmd_news(a):
             print(f"  {r['seendate'][:8]} {r['ticker']:<10} {sc:+.2f}{' E' if earn else '  '} {r['title'][:90]}")
 
 
+def cmd_robustness(a):
+    """Judge the saved comparison. Does not change paper trading or open the holdout."""
+    s = cfg.load()
+    study.require_frozen(s)
+    proj = Project(s, research=True)
+    judged = robustness.from_saved(s, proj.bars, proj.market)
+    print(judged["decision"])
+    print(f"candidate={judged['candidate']} promoted={judged['promoted']}")
+    if judged["reasons"]:
+        for reason in judged["reasons"]:
+            print(f"  - {reason}")
+
+
 def cmd_study(a):
     """Compare ECHO-R, ECHO-Rank, GBM and reversal on the funded account.
 
@@ -340,6 +354,7 @@ def cmd_study(a):
     change which model paper trading uses.
     """
     s = cfg.load()
+    study.require_frozen(s)
     proj = Project(s, research=True)
     study.execute(s, proj.bars, proj.market, workers=a.workers)
 
@@ -350,13 +365,14 @@ def cmd_replay(a):
     This does not train a model and does not rewrite the leaderboard or the
     ECHO report. Those stay on the old overlapping-week backtest.
     """
+    s = cfg.load()
+    study.require_frozen(s)
     path = cfg.ROOT / "reports" / "replay" / "predictions" / f"{a.model}.csv.gz"
     if not path.exists():
         print(f"No scores at {path}. The funded replay does not train. "
               "Write timestamped predictions there first.")
         return
-    preds = pd.read_csv(path, parse_dates=["Date"]).set_index(["Date", "ticker"]).sort_index()
-    s = cfg.load()
+    preds = study.validate_prediction_file(path)
     proj = Project(s, research=True)
     style = _style(s, a.style)
     result = replay.replay(preds, proj.bars, proj.market, hold_days=style.hold_days, top_n=style.top_n,
@@ -467,6 +483,9 @@ def main(argv=None):
     nw = sub.add_parser("news", help="Harbinger Northwire: read press-release sitemaps (polite) + show stored headlines")
     nw.add_argument("--no-collect", action="store_true", help="only show what is stored")
     nw.set_defaults(fn=cmd_news)
+
+    rb = sub.add_parser("robustness", help="judge the funded comparison; does not promote a model")
+    rb.set_defaults(fn=cmd_robustness)
 
     st = sub.add_parser("study", help="ECHO vs reversal on one funded account (does not promote a model)")
     st.add_argument("--workers", type=int, default=3)

@@ -169,6 +169,38 @@ def test_training_rows_finish_before_the_test_block_and_the_replay_stays_before_
         replay.replay(leaked, bars, market, holdout_start=holdout)
 
 
+def test_the_first_loss_is_a_drawdown_from_the_starting_cash():
+    prices = {d: (100.0, 100.0) for d in DAYS}
+    prices[pd.Timestamp("2024-01-08")] = (100.0, 100.0)
+    bars = {"AAA.TO": _frame(DAYS, prices)}
+    out = replay.replay(_preds([("2024-01-05", "AAA.TO", 0.9)]), bars, _market(DAYS), top_n=1, cost=0.001)
+    # The open equals the close, so the only loss is the round-trip cost.
+    # That loss is measured from the starting capital, not from a peak that
+    # begins after the cost has already been paid.
+    assert out["stats"]["max_drawdown"] < -0.0005
+
+
+def test_a_missing_exit_is_unresolved_and_a_delay_may_not_enter_the_holdout():
+    days = pd.bdate_range("2024-01-05", "2024-01-31")
+    holdout = pd.Timestamp("2024-01-12")
+    px = _flat(days, "AAA", 100, 100, skip=["2024-01-12"])
+    bars = {"AAA.TO": _frame(days, px)}
+    # Planned exit is 12 Jan, which is before the holdout, but the close is
+    # missing and the next close is the holdout day.
+    preds = _preds([("2024-01-05", "AAA.TO", 0.9)])
+    # The signal's planned exit is 12 Jan. holdout is 12 Jan, so plan() rejects
+    # the trade before the delay logic. Use a holdout just after the planned
+    # exit and delete the close on the planned exit and every later day
+    # before the holdout... planned exit 12 Jan, holdout 15 Jan, no close on
+    # 12 Jan, next close 15 Jan which is the holdout.
+    holdout = pd.Timestamp("2024-01-15")
+    out = replay.replay(preds, bars, _market(days), top_n=1, cost=0.0, holdout_start=holdout)
+    row = out["ledger"].iloc[0]
+    assert row["status"] == "unresolved_exit"
+    assert row["status"] != "unfilled"
+    assert "holdout" in row["note"]
+
+
 def test_save_refuses_to_overwrite_the_historical_reports(tmp_path):
     preds = _preds([("2024-01-05", "AAA.TO", 0.2)])
     bars = {"AAA.TO": _frame(DAYS, _flat(DAYS, "AAA", 100, 100))}

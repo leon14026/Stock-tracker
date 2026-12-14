@@ -360,14 +360,26 @@ holdout is not opened, and a result does not change paper trading.
   cash weeks included. One moving-block interval, blocks of 4 weeks, 95%,
   seed 0. Beating XIU over the same entry open and exit close is reported
   separately.
-- Seeds 0–4 for every model that uses a seed. One extra account averages
-  those scores before the names are chosen. Reversal has no seed.
-- Ablation refits ECHO-R and ECHO-Rank without `ret_1d` and `rank_ret_1d`.
-  Reversal is that signal, so it is not refit without it.
-- Price nudges reuse the reproducibility study's largest level (1e-4): two
-  noise replicates and one re-adjustment-style step, for the ECHO models and
-  reversal. Overlap is the weekly Jaccard of the baskets.
+- GBM keeps seeds 0–4, because those fits were already saved or running.
+  ECHO-R and ECHO-Rank use seed 0 only, plus one ablation each (the fit
+  without `ret_1d` and `rank_ret_1d`). The extra seeds and the price nudges
+  were dropped on 2026-12-13, before any ECHO score had been read, because
+  each extra fit takes about two hours. Reversal has no seed.
 - `promoted` stays false. Prospective paper trading is a later, separate decision.
+
+## Robustness, after the funded comparison
+
+A nomination for prospective shadow trading requires all of: the primary
+interval above zero; a separate 95% moving-block interval above zero in each
+chronological half; the same at block lengths 2, 4 and 8; the gap surviving
+without its five best weeks; ECHO-R ahead of matched XIU and ahead of reversal
+at 30 basis points; every evaluated ECHO-R seed ahead of reversal; the
+ablation without the one-day return still ahead of reversal; no industry
+group above half of the fills. The reduced grid has one ECHO-R seed, so seed
+stability is not evaluated and the nomination is withheld. The primary
+comparison is still reported. The frozen universe has no delisted names, and
+that bias is stated on the recommendation. `promoted` stays false either way.
+`final-test` is not run.
 
 ## Rest of the tracker
 

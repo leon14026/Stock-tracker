@@ -1,0 +1,117 @@
+{
+  "promoted": false,
+  "candidate": null,
+  "nomination": "withheld",
+  "provisional": true,
+  "seed_stability": "not_evaluated",
+  "half_intervals": {
+    "first_half": {
+      "weeks": 130,
+      "mean": 0.0005038979674846148,
+      "ci_lo": -0.004940278246635385,
+      "ci_hi": 0.005626928109552692
+    },
+    "second_half": {
+      "weeks": 130,
+      "mean": -4.786946341538444e-05,
+      "ci_lo": -0.004209366627962308,
+      "ci_hi": 0.0037404624602282643
+    }
+  },
+  "decision": "No model is nominated. Keep reversal and the other baselines. Do not promote anything into paper trading from this study.",
+  "reasons": [
+    "The primary interval for ECHO-R minus reversal includes zero or worse.",
+    "The first half interval is not entirely above zero.",
+    "The second half interval is not entirely above zero.",
+    "The interval is not entirely above zero at block length 2.",
+    "The interval is not entirely above zero at block length 4.",
+    "The interval is not entirely above zero at block length 8.",
+    "Removing the 5 weeks that helped ECHO-R most wipes out the average gap.",
+    "ECHO-R seed stability was not evaluated. A single seed is not robustness evidence.",
+    "Without the one-day return and its rank, ECHO-R is not ahead of reversal."
+  ],
+  "sector": {
+    "fills": 1095,
+    "shares": {
+      "base_metals_other": 0.305,
+      "gold_precious": 0.189,
+      "oil_producers": 0.1635,
+      "tech": 0.1096,
+      "industrials_transport": 0.0658,
+      "consumer": 0.0603,
+      "insurers_asset_managers": 0.0374,
+      "telecom": 0.0219,
+      "utilities": 0.0201,
+      "banks": 0.0164,
+      "pipelines": 0.011
+    },
+    "largest_share": 0.3050228310502283,
+    "herfindahl": 0.17814057254852902
+  },
+  "survivorship": {
+    "names": 47,
+    "delisted_names_in_the_frozen_set": 0,
+    "bias": "The frozen prices are today's universe, cut before the holdout. Companies that left the index are absent, so a backtest on this set is tilted toward survivors. That is not corrected here."
+  },
+  "uncertainty": {
+    "blocks": {
+      "2": {
+        "ci_lo": -0.0031291288084238453,
+        "ci_hi": 0.0032625123514259608
+      },
+      "4": {
+        "ci_lo": -0.003212439776296058,
+        "ci_hi": 0.003360604009995288
+      },
+      "8": {
+        "ci_lo": -0.0032486426558128844,
+        "ci_hi": 0.003437697773611056
+      }
+    },
+    "mean_without_best_weeks": -0.0009827593500745097,
+    "best_weeks_removed": 5
+  },
+  "sector_cap": 0.5,
+  "regimes": {
+    "paired_difference": {
+      "weeks": 260,
+      "first_half_mean": 0.0005038979674846148,
+      "second_half_mean": -4.786946341538444e-05,
+      "after_xiu_down": {
+        "weeks": 85,
+        "mean": -0.0041538739877999995
+      },
+      "after_xiu_up": {
+        "weeks": 175,
+        "mean": 0.0023563599685257146
+      }
+    },
+    "echo_r": {
+      "weeks": 260,
+      "first_half_mean": 0.005719131907353846,
+      "second_half_mean": 0.003870167943792307,
+      "after_xiu_down": {
+        "weeks": 85,
+        "mean": -0.005020445054635295
+      },
+      "after_xiu_up": {
+        "weeks": 175,
+        "mean": 0.009561981773102857
+      }
+    },
+    "reversal": {
+      "weeks": 260,
+      "first_half_mean": 0.005215233939869231,
+      "second_half_mean": 0.003918037407207693,
+      "after_xiu_down": {
+        "weeks": 85,
+        "mean": -0.0008665710668352949
+      },
+      "after_xiu_up": {
+        "weeks": 175,
+        "mean": 0.007205621804577143
+      }
+    }
+  },
+  "primary_weeks": 260
+}
