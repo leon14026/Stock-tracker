@@ -143,6 +143,38 @@ def weeks_from_equity(daily: pd.DataFrame, capital: float, calendar: pd.Datetime
     return pd.Series(out, dtype=float)
 
 
+def assert_calendar_covers_marks(calendar: pd.DatetimeIndex, accounts: dict, holdout) -> None:
+    """The shared calendar must reach each account's last mark, and that mark
+    must stay strictly before the holdout."""
+    if holdout is not None:
+        holdout = pd.Timestamp(holdout)
+    for name, acc in accounts.items():
+        daily = acc.get("daily")
+        if daily is None or len(daily) == 0:
+            continue
+        last = pd.Timestamp(daily.index.max())
+        if holdout is not None and last >= holdout:
+            raise replay.ReplayError(f"{name} is marked on or after the locked holdout")
+        if len(calendar) == 0 or pd.Timestamp(calendar.max()) < last:
+            raise replay.ReplayError(
+                f"{name} is still held on {last.date()}, after the evaluation calendar ends")
+
+
+def validated_seeds(directory: Path, name: str) -> list[int]:
+    """Seed files that are real score files. Skip markers are not seeds."""
+    found = []
+    for seed in range(5):
+        path = Path(directory) / f"{name}-s{seed}.csv.gz"
+        if not path.exists():
+            continue
+        try:
+            validate_prediction_file(path)
+        except replay.ReplayError:
+            continue
+        found.append(seed)
+    return found
+
+
 def assert_reconciles(name: str, account: dict, weeks: pd.Series) -> None:
     """Compounded weekly returns must equal the ledger's ending equity."""
     unresolved = int(account["stats"].get("unresolved_exits") or 0)
@@ -242,8 +274,12 @@ def summarise(accounts: dict[str, dict], extras: dict | None = None) -> dict:
 
 def _replay_one(preds, bars, market, settings, cost):
     style = settings["styles"]["weekly-swing"]
-    return replay.replay(preds, bars, market, hold_days=style.hold_days, top_n=style.top_n,
-                         cost=cost, holdout_start=settings["holdout_start"])
+    result = replay.replay(preds, bars, market, hold_days=style.hold_days, top_n=style.top_n,
+                           cost=cost, holdout_start=settings["holdout_start"])
+    if result["stats"].get("unresolved_exits"):
+        raise replay.ReplayError(
+            "evaluation stopped: a purchased position has no exit before the holdout")
+    return result
 
 
 def provenance_path(path: Path) -> Path:
@@ -455,6 +491,7 @@ def build(settings, bars, market, directory: Path | None = None) -> dict:
     last_mark = max(acc["daily"].index.max() for acc in accounts.values() if len(acc["daily"]))
     calendar = development_weeks(market, scored_dates.min(), last_mark,
                                  settings.get("holdout_start"))
+    assert_calendar_covers_marks(calendar, accounts, settings.get("holdout_start"))
     for name, acc in accounts.items():
         acc["week_returns"] = weeks_from_equity(acc["daily"], acc["stats"]["capital"], calendar)
         assert_reconciles(name, acc, acc["week_returns"])
@@ -479,7 +516,14 @@ def build(settings, bars, market, directory: Path | None = None) -> dict:
                               for name, acc in accounts.items()}
     report["eligibility"] = audit_eligibility(
         echo_frame, bars, top_n=settings["styles"]["weekly-swing"].top_n)
-    report["seed_stability"] = "not_evaluated"
+    echo_seeds = validated_seeds(directory, "gbm_r")
+    report["validated_seeds"] = {
+        "gbm": validated_seeds(directory, "gbm"),
+        "gbm_r": echo_seeds,
+        "gbm_rank": validated_seeds(directory, "gbm_rank"),
+        "reversal": validated_seeds(directory, "reversal"),
+    }
+    report["seed_stability"] = "evaluated" if len(echo_seeds) >= 2 else "not_evaluated"
     report["manifest"] = {
         "preds_dir": str(directory),
         "revision": replay._git_rev(),
