@@ -430,6 +430,9 @@ def cmd_build_site(a, proj=None):
     s = cfg.load()
     proj = proj or Project(s)
     path = site.build(s, paper.summary(s, proj.market))
+    if getattr(a, "preview", False):
+        preview = site.write_preview(path.parent)
+        print(f"Synthetic preview written to {preview.relative_to(cfg.ROOT)}")
     print(f"Site written to {path.relative_to(cfg.ROOT)}")
 
 
@@ -543,7 +546,10 @@ def main(argv=None):
     gh.add_argument("--max-days", type=int, default=None, help="stop after this many new days")
     gh.set_defaults(fn=cmd_gdelt_history)
 
-    sub.add_parser("build-site").set_defaults(fn=cmd_build_site)
+    pages = sub.add_parser("build-site")
+    pages.add_argument("--preview", action="store_true",
+                       help="also write preview.html from the synthetic fixture (not used by the live site)")
+    pages.set_defaults(fn=cmd_build_site)
     sub.add_parser("demo").set_defaults(fn=cmd_demo)
 
     a = p.parse_args(argv)

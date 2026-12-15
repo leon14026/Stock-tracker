@@ -1,0 +1,92 @@
+{
+  "synthetic": true,
+  "mode": "preview",
+  "status": {
+    "status": "published",
+    "signal": "2099-01-02",
+    "reason": "Synthetic preview only.",
+    "as_of": "2099-01-02T16:05:00-05:00"
+  },
+  "metadata": {
+    "model_version": "echo-consensus-v1",
+    "next_scheduled_signal": "2099-01-09",
+    "real_money": false
+  },
+  "portfolio": {
+    "accounts": {
+      "consensus": {
+        "role": "ECHO consensus",
+        "capital": 100000,
+        "cash": 4200,
+        "equity": 103480,
+        "drawdown": -0.012,
+        "positions": [{"ticker": "EXA.TO"}],
+        "bought": true
+      },
+      "XIU": {
+        "role": "XIU buy and hold",
+        "capital": 100000,
+        "cash": 0,
+        "equity": 101120,
+        "drawdown": -0.004,
+        "positions": [{"ticker": "XIU.TO"}],
+        "bought": true
+      },
+      "gbm_r": {"role": "ECHO-R", "capital": 100000, "cash": 100000, "equity": 100000, "drawdown": 0, "positions": []},
+      "gbm_rank": {"role": "ECHO-Rank", "capital": 100000, "cash": 100000, "equity": 100000, "drawdown": 0, "positions": []},
+      "reversal": {"role": "reversal", "capital": 100000, "cash": 100000, "equity": 100000, "drawdown": 0, "positions": []},
+      "XIU_matched": {"role": "XIU matched timing", "capital": 100000, "cash": 100000, "equity": 100400, "drawdown": 0, "positions": []}
+    }
+  },
+  "performance": {
+    "accounts": {
+      "consensus": {
+        "equity_curve": [
+          {"date": "2099-01-06", "equity": 100000},
+          {"date": "2099-01-13", "equity": 100420},
+          {"date": "2099-01-20", "equity": 99880},
+          {"date": "2099-01-27", "equity": 101260},
+          {"date": "2099-02-03", "equity": 102040},
+          {"date": "2099-02-10", "equity": 101510},
+          {"date": "2099-02-17", "equity": 103020},
+          {"date": "2099-02-24", "equity": 103480}
+        ]
+      },
+      "XIU": {
+        "equity_curve": [
+          {"date": "2099-01-06", "equity": 100000},
+          {"date": "2099-01-13", "equity": 100110},
+          {"date": "2099-01-20", "equity": 99940},
+          {"date": "2099-01-27", "equity": 100280},
+          {"date": "2099-02-03", "equity": 100610},
+          {"date": "2099-02-10", "equity": 100440},
+          {"date": "2099-02-17", "equity": 100890},
+          {"date": "2099-02-24", "equity": 101120}
+        ]
+      }
+    }
+  },
+  "history": [],
+  "latest": {
+    "synthetic": true,
+    "signal_date": "2099-01-02",
+    "entry_date": "2099-01-05",
+    "exit_date": "2099-01-09",
+    "deployment": "scheduled",
+    "recommended": [
+      {"ticker": "EXA.TO", "sector": "example", "consensus_percentile": 0.96, "top_five_agreement": 3, "volatility_20d": 0.008, "rationale": "Synthetic example only. Not a recommendation."},
+      {"ticker": "EXB.TO", "sector": "example", "consensus_percentile": 0.91, "top_five_agreement": 2, "volatility_20d": 0.013, "rationale": "Synthetic example only. Not a recommendation."},
+      {"ticker": "EXC.TO", "sector": "example", "consensus_percentile": 0.84, "top_five_agreement": 2, "volatility_20d": 0.018, "rationale": "Synthetic example only. Not a recommendation."},
+      {"ticker": "EXD.TO", "sector": "example", "consensus_percentile": 0.77, "top_five_agreement": 1, "volatility_20d": 0.024, "rationale": "Synthetic example only. Not a recommendation."},
+      {"ticker": "EXE.TO", "sector": "example", "consensus_percentile": 0.71, "top_five_agreement": 1, "volatility_20d": 0.034, "rationale": "Synthetic example only. Not a recommendation."}
+    ]
+  },
+  "transactions": [],
+  "risk_bands": [
+    {"below": 0.01, "level": 1, "label": "Very low"},
+    {"below": 0.015, "level": 2, "label": "Low"},
+    {"below": 0.02, "level": 3, "label": "Moderate"},
+    {"below": 0.03, "level": 4, "label": "High"}
+  ],
+  "risk_note": "Risk uses 20-session daily-return volatility and these fixed bands: under 1% very low, under 1.5% low, under 2% moderate, under 3% high, otherwise very high. A lower band is not a promise of safety, and the score beside it is a rank, not a probability of profit."
+}
