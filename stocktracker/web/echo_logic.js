@@ -101,19 +101,23 @@
         notice: null,
         active,
         closePassed,
+        pending: false,
       };
     }
     if (publishedForActive) {
-      return { role: "current", signal: saved, headline: "This week", notice: null, active, closePassed };
+      return { role: "current", signal: saved, headline: "This week", notice: null, active, closePassed, pending: false };
     }
-    const notice = (status && status.reason) || ("No card was stored for " + formatLong(active) + ".");
+    const pending = closePassed && !publishedForActive;
+    let notice = "The " + formatLong(active) + " close has passed. The new recommendation is pending.";
+    if (status && status.reason && state !== "waiting") notice += " " + status.reason;
     return {
       role: saved ? "previous" : "none",
       signal: saved || null,
       headline: saved ? "Previous recommendation" : "This week",
-      notice,
+      notice: pending ? notice : ((status && status.reason) || notice),
       active,
       closePassed,
+      pending,
     };
   }
 
@@ -148,8 +152,33 @@
       .map((row) => row.entry);
   }
 
+  function markerRadii(dates, events, seriesId, enabled) {
+    if (!enabled || seriesId !== "consensus") return (dates || []).map(() => 0);
+    const marks = new Set(events || []);
+    return dates.map((date) => (marks.has(date) ? 4 : 0));
+  }
+
+  function startStatusClock(state, onTick, timers) {
+    if (state && state.started) return state;
+    const clock = timers || {
+      setInterval: (fn, ms) => setInterval(fn, ms),
+      addEventListener: (type, fn) => document.addEventListener(type, fn),
+      visibility: () => document.visibilityState,
+    };
+    const next = { started: true };
+    const run = () => {
+      if (clock.visibility && clock.visibility() === "hidden") return;
+      onTick();
+    };
+    next.timer = clock.setInterval(run, 30000);
+    clock.addEventListener("visibilitychange", () => {
+      if (!clock.visibility || clock.visibility() === "visible") run();
+    });
+    return next;
+  }
+
   return {
     isTradingDay, weekSignal, torontoParts, sessionClock, sessionCloseMs, formatLong,
-    classifyBasket, alignSeries, toPercent, eventDates,
+    classifyBasket, alignSeries, toPercent, eventDates, markerRadii, startStatusClock,
   };
 });

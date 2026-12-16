@@ -12,6 +12,7 @@
   ];
   const RANGES = ["1W", "1M", "3M", "6M", "YTD", "1Y", "All"];
   let chart;
+  let startClock = null;
   let range = "All";
   let dollars = true;
   let marks = false;
@@ -225,7 +226,7 @@
         backgroundColor: "transparent",
         borderWidth: id === "consensus" ? 2.25 : 1.5,
         borderDash: id === "XIU" || id === "XIU_matched" ? [5, 4] : undefined,
-        pointRadius: labels.map((date) => (marks && events.has(date) ? 4 : 0)),
+        pointRadius: window.EchoLogic.markerRadii(labels, [...events], id, marks),
         pointHoverRadius: 4,
         spanGaps: false,
         tension: 0.12,
@@ -322,6 +323,9 @@
 
   function seriesButton(id, label) {
     const button = el("button", { type: "button", "aria-pressed": String(!!shown[id]) }, label);
+    if (id === "consensus" || id === "XIU") {
+      button.prepend(el("i", { class: "swatch" + (id === "XIU" ? " dashed" : ""), "aria-hidden": "true" }));
+    }
     if (curve(id).length < 2) button.disabled = true;
     button.addEventListener("click", () => { shown[id] = !shown[id]; route(); });
     return button;
@@ -372,8 +376,10 @@
     article.append(el("p", { class: "ticker" }, ticker));
     article.append(el("p", { class: "sector" }, row.sector || "Sector not recorded"));
     if (row.close != null) {
-      const move = row.daily_change == null ? "" : "  " + fmtPct(row.daily_change);
-      article.append(el("p", { class: "scoreline" }, fmtMoney(row.close) + (row.close_date ? " · " + row.close_date : "") + move));
+      const price = el("p", { class: "price" }, fmtMoney(row.close));
+      if (row.close_date) price.append(el("span", { class: "note" }, "  " + row.close_date));
+      article.append(price);
+      if (row.daily_change != null) article.append(el("p", { class: cls(row.daily_change) }, fmtPct(row.daily_change)));
     }
     const line = el("div", { class: "scoreline" });
     const value = score(row);
@@ -409,7 +415,7 @@
       head.append(toggle);
     }
     wrap.append(head);
-    if (view.notice) wrap.append(el("p", { class: "note" }, view.notice));
+    if (view.notice) wrap.append(el("p", { class: "note", id: "basket-notice" }, view.notice));
     if (!picks.length) {
       wrap.append(el("p", { class: "note" }, "No current basket."));
       return wrap;
@@ -555,6 +561,26 @@
   if (!location.hash) location.hash = "#/overview";
   route();
   document.body.classList.remove("is-booting");
+  if (window.EchoLogic) {
+    const refresh = () => {
+      const y = window.scrollY;
+      const signal = (data.status || {}).signal || (data.metadata || {}).next_scheduled_signal;
+      const count = document.getElementById("count");
+      if (count) count.textContent = countdown(signal);
+      const view = basketView();
+      const title = document.querySelector("#week h2");
+      if (title && view.headline && title.textContent !== view.headline) title.textContent = view.headline;
+      let note = document.getElementById("basket-notice");
+      if (view.notice) {
+        if (!note && title) {
+          note = el("p", { class: "note", id: "basket-notice" }, view.notice);
+          title.after(note);
+        } else if (note) note.textContent = view.notice;
+      } else if (note) note.remove();
+      window.scrollTo(0, y);
+    };
+    startClock = window.EchoLogic.startStatusClock(startClock, refresh);
+  }
   if (new URLSearchParams(location.search).get("measure") === "1") {
     const nav = document.querySelector(".tabbar");
     const last = document.getElementById("last-card") || document.getElementById("week");

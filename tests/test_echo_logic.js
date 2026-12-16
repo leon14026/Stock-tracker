@@ -80,3 +80,38 @@ test("markers come from fills, not from every equity point", () => {
     { kind: "filled", entry: "2026-03-09" },
   ]), ["2026-03-09"]);
 });
+
+test("fill dots stay on ECHO Consensus and disappear when only XIU is shown", () => {
+  const dates = ["2026-03-09", "2026-03-10"];
+  const events = ["2026-03-09"];
+  assert.deepEqual(logic.markerRadii(dates, events, "consensus", true), [4, 0]);
+  assert.deepEqual(logic.markerRadii(dates, events, "XIU", true), [0, 0]);
+  assert.deepEqual(logic.markerRadii(dates, events, "consensus", false), [0, 0]);
+});
+
+test("crossing an early close without a new card marks the recommendation pending", () => {
+  const close = logic.sessionCloseMs("2026-12-24", schedule);
+  const saved = { signal_date: "2026-12-18", recommended: [{ ticker: "RY.TO" }] };
+  const status = { status: "waiting", signal: "2026-12-24" };
+  const before = logic.classifyBasket(saved, status, close - 60 * 1000, schedule);
+  const after = logic.classifyBasket(saved, status, close + 60 * 1000, schedule);
+  assert.equal(before.pending, false);
+  assert.equal(after.pending, true);
+  assert.equal(after.role, "previous");
+  assert.match(after.notice, /pending/);
+});
+
+test("the status clock is started once", () => {
+  let intervals = 0;
+  let listeners = 0;
+  const fake = {
+    setInterval: () => { intervals += 1; return 7; },
+    addEventListener: () => { listeners += 1; },
+    visibility: () => "visible",
+  };
+  const first = logic.startStatusClock(null, () => {}, fake);
+  const second = logic.startStatusClock(first, () => {}, fake);
+  assert.equal(second, first);
+  assert.equal(intervals, 1);
+  assert.equal(listeners, 1);
+});
