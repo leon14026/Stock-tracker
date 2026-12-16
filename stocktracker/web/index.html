@@ -32,15 +32,15 @@
         <span class="badge">Experimental</span>
       </div>
     </div>
-    <button type="button" class="collapse" id="collapse" aria-expanded="true" aria-controls="side">
-      <span class="collapse-label">Collapse</span>
+    <button type="button" class="collapse" id="collapse" aria-expanded="true" aria-controls="side" aria-label="Collapse sidebar">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 L5 8 L10 13"/></svg>
     </button>
     <nav class="nav" aria-label="Primary">
-      <a href="#/overview" data-route="overview"><span>01</span>Overview</a>
-      <a href="#/recommendations" data-route="recommendations"><span>02</span>Recommendations</a>
-      <a href="#/portfolio" data-route="portfolio"><span>03</span>Portfolio</a>
-      <a href="#/explore" data-route="explore"><span>04</span>Explore</a>
-      <a href="#/lab" data-route="lab"><span>05</span>Research Lab</a>
+      <a href="#/overview" data-route="overview"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2" width="5" height="5"/><rect x="9" y="2" width="5" height="5"/><rect x="2" y="9" width="5" height="5"/><rect x="9" y="9" width="5" height="5"/></svg>Overview</a>
+      <a href="#/recommendations" data-route="recommendations"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4h10M3 8h10M3 12h7"/></svg>Recommendations</a>
+      <a href="#/portfolio" data-route="portfolio"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="4" width="12" height="9"/><path d="M5 4V3h6v1"/></svg>Portfolio</a>
+      <a href="#/explore" data-route="explore"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4"/><path d="M10 10l3 3"/></svg>Explore</a>
+      <a href="#/lab" data-route="lab"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3h7l3 3v7H3z"/><path d="M10 3v3h3"/></svg>Research Lab</a>
     </nav>
     <div class="side-foot">
       <p class="fresh" id="fresh"></p>
@@ -59,14 +59,15 @@
   </div>
 </div>
 <nav class="tabbar" aria-label="Primary mobile">
-  <a href="#/overview" data-route="overview">Overview</a>
-  <a href="#/recommendations" data-route="recommendations">Picks</a>
-  <a href="#/portfolio" data-route="portfolio">Portfolio</a>
-  <a href="#/explore" data-route="explore">Explore</a>
-  <a href="#/lab" data-route="lab">Lab</a>
+  <a href="#/overview" data-route="overview"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2" width="5" height="5"/><rect x="9" y="2" width="5" height="5"/><rect x="2" y="9" width="5" height="5"/><rect x="9" y="9" width="5" height="5"/></svg>Overview</a>
+  <a href="#/recommendations" data-route="recommendations"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4h10M3 8h10M3 12h7"/></svg>Picks</a>
+  <a href="#/portfolio" data-route="portfolio"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="4" width="12" height="9"/><path d="M5 4V3h6v1"/></svg>Portfolio</a>
+  <a href="#/explore" data-route="explore"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4"/><path d="M10 10l3 3"/></svg>Explore</a>
+  <a href="#/lab" data-route="lab"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3h7l3 3v7H3z"/><path d="M10 3v3h3"/></svg>Lab</a>
 </nav>
 <script id="echo-data" type="application/json">__ECHO_DATA__</script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js"></script>
+<script src="assets/echo_logic.js"></script>
 <script src="assets/echo.js"></script>
 </body>
 </html>

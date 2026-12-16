@@ -56,7 +56,6 @@
         "equity_curve": [
           {"date": "2099-01-06", "equity": 100000},
           {"date": "2099-01-13", "equity": 100110},
-          {"date": "2099-01-20", "equity": 99940},
           {"date": "2099-01-27", "equity": 100280},
           {"date": "2099-02-03", "equity": 100610},
           {"date": "2099-02-10", "equity": 100440},
@@ -74,11 +73,11 @@
     "exit_date": "2099-01-09",
     "deployment": "scheduled",
     "recommended": [
-      {"ticker": "EXA.TO", "sector": "example", "consensus_percentile": 0.96, "top_five_agreement": 3, "volatility_20d": 0.008, "rationale": "Synthetic example only. Not a recommendation."},
-      {"ticker": "EXB.TO", "sector": "example", "consensus_percentile": 0.91, "top_five_agreement": 2, "volatility_20d": 0.013, "rationale": "Synthetic example only. Not a recommendation."},
-      {"ticker": "EXC.TO", "sector": "example", "consensus_percentile": 0.84, "top_five_agreement": 2, "volatility_20d": 0.018, "rationale": "Synthetic example only. Not a recommendation."},
-      {"ticker": "EXD.TO", "sector": "example", "consensus_percentile": 0.77, "top_five_agreement": 1, "volatility_20d": 0.024, "rationale": "Synthetic example only. Not a recommendation."},
-      {"ticker": "EXE.TO", "sector": "example", "consensus_percentile": 0.71, "top_five_agreement": 1, "volatility_20d": 0.034, "rationale": "Synthetic example only. Not a recommendation."}
+      {"ticker": "EXA.TO", "display_name": "Example Alpha", "sector": "example", "consensus_percentile": 0.96, "top_five_agreement": 3, "volatility_20d": 0.008, "close": 42.1, "close_date": "2099-01-02", "daily_change": 0.004, "rationale": "Synthetic example only. Not a recommendation."},
+      {"ticker": "EXB.TO", "display_name": "Example Beta", "sector": "example", "consensus_percentile": 0.91, "top_five_agreement": 2, "volatility_20d": 0.013, "close": 18.4, "close_date": "2099-01-02", "daily_change": -0.006, "rationale": "Synthetic example only. Not a recommendation."},
+      {"ticker": "EXC.TO", "display_name": "Example Cedar", "sector": "example", "consensus_percentile": 0.84, "top_five_agreement": 2, "volatility_20d": 0.018, "close": 67.0, "close_date": "2099-01-02", "daily_change": 0.011, "rationale": "Synthetic example only. Not a recommendation."},
+      {"ticker": "EXD.TO", "display_name": "Example Delta", "sector": "example", "consensus_percentile": 0.77, "top_five_agreement": 1, "volatility_20d": 0.024, "close": 9.8, "close_date": "2099-01-02", "daily_change": 0.002, "rationale": "Synthetic example only. Not a recommendation."},
+      {"ticker": "EXE.TO", "display_name": "Example Echo", "sector": "example", "consensus_percentile": 0.71, "top_five_agreement": 1, "volatility_20d": 0.034, "close": 121.5, "close_date": "2099-01-02", "daily_change": -0.015, "rationale": "Synthetic example only. Not a recommendation."}
     ]
   },
   "transactions": [],

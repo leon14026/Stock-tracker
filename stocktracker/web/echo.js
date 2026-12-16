@@ -119,10 +119,10 @@
     title.append(document.createTextNode(fmtMoney(equity).replace("CA$", "").trim()));
     title.append(el("span", { class: "unit" }, "CAD"));
     panel.append(title);
+    panel.append(el("p", { class: "return-lg " + cls(ret) }, fmtPct(ret) + " since inception"));
     const stats = el("div", { class: "stats" });
     stats.append(
       stat("Gain", fmtMoney(gain), cls(gain)),
-      stat("Return", fmtPct(ret), cls(ret)),
       stat("Versus XIU", rel == null ? "Not started" : fmtMoney(rel), rel == null ? "" : cls(rel)),
       stat("Cash", fmtMoney(book.cash)),
       stat("Drawdown", fmtPct(book.drawdown || 0), cls(book.drawdown)),
@@ -133,26 +133,32 @@
   }
 
   function countdown(signal) {
-    if (!signal) return "No close is scheduled.";
-    const hour = signal === "2026-12-24" ? "13:00" : "16:00";
-    const close = new Date(signal + "T" + hour + ":00-05:00");
-    const diff = close.getTime() - Date.now();
-    if (Number.isNaN(close.getTime())) return signal;
     if (data.mode === "preview") return "Preview date. Not a live close.";
-    if (diff <= 0) return "The " + signal + " close is due. A card appears only after prices for that session are in.";
+    if (!signal || !window.EchoLogic) return "No close is scheduled.";
+    const close = window.EchoLogic.sessionCloseMs(signal, data.schedule || {});
+    const diff = close - Date.now();
+    const when = window.EchoLogic.formatLong(signal);
+    const clock = window.EchoLogic.sessionClock(signal, data.schedule || {});
+    if (diff <= 0) return when + " has closed.";
     const days = Math.floor(diff / 86400000);
     const hours = Math.floor((diff % 86400000) / 3600000);
-    return days + "d " + hours + "h until the " + signal + " " + hour + " Toronto close";
+    return days + "d " + hours + "h to " + when + ", " + clock + " Toronto";
+  }
+
+  function basketView() {
+    if (data.mode === "preview") {
+      return { role: "current", headline: "Sample basket", notice: null, signal: (data.latest || {}).signal_date };
+    }
+    return window.EchoLogic.classifyBasket(data.latest, data.status, Date.now(), data.schedule || {});
   }
 
   function launchBlock() {
     const status = data.status || {};
     const signal = status.signal || (data.metadata || {}).next_scheduled_signal;
     const panel = el("section", { class: "panel launch" });
-    panel.append(el("p", { class: "kicker" }, "Next recommendation"));
-    panel.append(el("h2", {}, signal || "Unscheduled"));
+    panel.append(el("p", { class: "kicker" }, "Next close"));
+    panel.append(el("h2", {}, signal && window.EchoLogic ? window.EchoLogic.formatLong(signal) : (signal || "Unscheduled")));
     panel.append(el("p", { class: "countdown", id: "count" }, countdown(signal)));
-    panel.append(el("p", { class: "note" }, status.reason || "The engine has not recorded a basket."));
     return panel;
   }
 
@@ -183,65 +189,80 @@
     return copy.toISOString().slice(0, 10);
   }
 
-  function seriesPoints(id) {
-    const rows = curve(id);
-    if (!rows.length) return [];
-    const last = rows[rows.length - 1].date;
-    const start = rangeStart(range, last);
-    const sliced = rows.filter((row) => row.date >= start);
-    return sliced.length >= 2 ? sliced : rows.length >= 2 && range === "All" ? rows : sliced;
+  function visibleCurves() {
+    const curves = {};
+    SERIES.filter(([id]) => shown[id]).forEach(([id]) => {
+      const rows = curve(id);
+      if (rows.length) curves[id] = rows;
+    });
+    return curves;
   }
 
   function paint() {
     const canvas = document.getElementById("chart");
-    if (!canvas || !window.Chart) return;
+    if (!canvas || !window.Chart || !window.EchoLogic) return;
     window.Chart.defaults.font.family = "IBM Plex Mono, ui-monospace, monospace";
+    const aligned = window.EchoLogic.alignSeries(visibleCurves());
+    const last = aligned.dates[aligned.dates.length - 1];
+    const start = last ? rangeStart(range, last) : "0000-01-01";
+    const keep = aligned.dates.map((date, index) => date >= start ? index : -1).filter((index) => index >= 0);
+    const labels = keep.map((index) => aligned.dates[index]);
+    if (labels.length < 2) return;
+    const capital = Number(account("consensus").capital || 100000);
+    const events = new Set(window.EchoLogic.eventDates(data.transactions));
+    const ink = getComputedStyle(document.documentElement).getPropertyValue("--muted").trim() || "#637168";
     const colors = {
       consensus: getComputedStyle(document.documentElement).getPropertyValue("--primary").trim(),
-      XIU: "#637168",
-      gbm_r: "#147D52",
-      gbm_rank: "#8A6A2F",
-      reversal: "#B54747",
-      XIU_matched: "#3E6B8A",
+      XIU: ink, gbm_r: "#147D52", gbm_rank: "#8A6A2F", reversal: "#B54747", XIU_matched: "#3E6B8A",
     };
-    const sets = SERIES.filter(([id]) => shown[id]).map(([id, label]) => {
-      const points = seriesPoints(id);
-      const base = points[0] ? Number(points[0].equity) : 1;
+    const sets = Object.entries(aligned.series).map(([id, values]) => {
+      const sliced = keep.map((index) => values[index]);
+      const display = dollars ? sliced : window.EchoLogic.toPercent(sliced, capital);
       return {
-        label: label,
-        data: points.map((row) => dollars ? Number(row.equity) : (Number(row.equity) / base - 1) * 100),
-        borderColor: colors[id],
+        label: SERIES.find((row) => row[0] === id)[1],
+        data: display,
+        borderColor: colors[id] || ink,
         backgroundColor: "transparent",
-        borderWidth: id === "consensus" ? 2 : 1.25,
-        pointRadius: marks ? 2 : 0,
-        tension: 0.15,
-        dates: points.map((row) => row.date),
+        borderWidth: id === "consensus" ? 2.25 : 1.5,
+        borderDash: id === "XIU" || id === "XIU_matched" ? [5, 4] : undefined,
+        pointRadius: labels.map((date) => (marks && events.has(date) ? 4 : 0)),
+        pointHoverRadius: 4,
+        spanGaps: false,
+        tension: 0.12,
       };
-    }).filter((set) => set.data.length >= 2);
+    });
     if (chart) chart.destroy();
-    if (!sets.length) return;
     chart = new window.Chart(canvas, {
       type: "line",
-      data: { labels: sets[0].dates, datasets: sets },
+      data: { labels, datasets: sets },
       options: {
         responsive: true,
         maintainAspectRatio: false,
         animation: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? false : { duration: 280 },
         interaction: { mode: "index", intersect: false },
-        plugins: { legend: { display: false }, tooltip: {
-          callbacks: {
-            label: (item) => dollars ? item.dataset.label + " " + fmtMoney(item.parsed.y) : item.dataset.label + " " + item.parsed.y.toFixed(2) + "%",
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              title: (items) => items[0] ? items[0].label : "",
+              label: (item) => {
+                const raw = item.parsed.y;
+                if (raw == null || Number.isNaN(raw)) return item.dataset.label + " —";
+                return item.dataset.label + " " + (dollars ? fmtMoney(raw) : raw.toFixed(2) + "%");
+              },
+            },
           },
-        } },
+        },
         scales: {
-          x: { ticks: { maxTicksLimit: 6, font: { family: "IBM Plex Mono", size: 11 } }, grid: { display: false } },
+          x: { ticks: { maxTicksLimit: 6, color: ink, font: { family: "IBM Plex Mono", size: 11 } }, grid: { display: false } },
           y: {
             afterFit: (scale) => { scale.width = Math.max(scale.width, 72); },
             ticks: {
+              color: ink,
               font: { family: "IBM Plex Mono", size: 11 },
-              callback: (value) => dollars ? Number(value).toLocaleString("en-CA") : Number(value).toFixed(1),
+              callback: (value) => dollars ? Number(value).toLocaleString("en-CA") : Number(value).toFixed(1) + "%",
             },
-            grid: { color: "rgba(127,127,127,0.15)" },
+            grid: { color: "rgba(127,127,127,0.28)" },
           },
         },
       },
@@ -250,89 +271,154 @@
 
   function chartBlock() {
     const panel = el("section", { class: "panel span" });
+    const longest = Math.max(0, ...SERIES.map(([id]) => curve(id).length));
     const head = el("div", { class: "chart-head" });
     const titles = el("div");
     titles.append(el("p", { class: "kicker" }, "Prospective performance"));
-    titles.append(el("p", { class: "note" }, "Paper accounts only. Historical backtests stay in the Research Lab and are not drawn here."));
     head.append(titles);
-    const modes = el("div", { class: "ranges" });
-    ["CAD", "%"].forEach((label, index) => {
-      const button = el("button", { type: "button", "aria-pressed": String(index === 0 ? dollars : !dollars) }, label);
-      button.addEventListener("click", () => { dollars = label === "CAD"; paint(); route(); });
-      modes.append(button);
-    });
-    head.append(modes);
+    if (longest >= 2) {
+      const modes = el("div", { class: "ranges" });
+      ["CAD", "%"].forEach((label) => {
+        const button = el("button", { type: "button", "aria-pressed": String((label === "CAD") === dollars) }, label);
+        button.addEventListener("click", () => { dollars = label === "CAD"; route(); });
+        modes.append(button);
+      });
+      head.append(modes);
+    }
     panel.append(head);
-    const toggles = el("div", { class: "toggles" });
-    SERIES.forEach(([id, label]) => {
-      const button = el("button", { type: "button", "aria-pressed": String(!!shown[id]) }, label);
-      const ready = curve(id).length >= 2;
-      if (!ready) button.disabled = true;
-      button.addEventListener("click", () => { shown[id] = !shown[id]; route(); });
-      toggles.append(button);
-    });
-    panel.append(toggles);
+    if (longest < 2) {
+      panel.append(el("p", { class: "note" }, "Prospective tracking starts after the first filled week. No paper curve is available yet."));
+      panel.append(historicalBlock());
+      return panel;
+    }
+    const primary = el("div", { class: "toggles" });
+    SERIES.filter((row) => row[2]).forEach(([id, label]) => primary.append(seriesButton(id, label)));
+    panel.append(primary);
+    const extra = el("details");
+    extra.append(el("summary", { class: "note" }, "Add comparison"));
+    const more = el("div", { class: "toggles" });
+    SERIES.filter((row) => !row[2]).forEach(([id, label]) => more.append(seriesButton(id, label)));
+    extra.append(more);
+    panel.append(extra);
     const ranges = el("div", { class: "ranges" });
-    const longest = Math.max(0, ...SERIES.map(([id]) => curve(id).length));
     RANGES.forEach((key) => {
       const button = el("button", { type: "button", "aria-pressed": String(range === key) }, key);
-      if (longest < 2) button.disabled = true;
       button.addEventListener("click", () => { range = key; route(); });
       ranges.append(button);
     });
     panel.append(ranges);
-    if (longest < 2) {
-      panel.append(el("div", { class: "empty-chart" }, "No prospective marks yet. The chart starts after the first filled week."));
-    } else {
-      const box = el("div", { class: "chart-box" });
-      box.append(el("canvas", { id: "chart" }));
-      panel.append(box);
+    const events = window.EchoLogic.eventDates(data.transactions);
+    if (events.length) {
+      const marker = el("button", { class: "text-btn", type: "button", "aria-pressed": String(marks) }, "Fills");
+      marker.addEventListener("click", () => { marks = !marks; route(); });
+      panel.append(marker);
     }
+    const box = el("div", { class: "chart-box" });
+    box.append(el("canvas", { id: "chart", "aria-label": "Prospective equity" }));
+    panel.append(box);
+    panel.append(el("p", { class: "note" }, "Percentage view uses each account's starting capital. A missing session is a gap. This chart is not the historical backtest."));
     return panel;
   }
 
+  function seriesButton(id, label) {
+    const button = el("button", { type: "button", "aria-pressed": String(!!shown[id]) }, label);
+    if (curve(id).length < 2) button.disabled = true;
+    button.addEventListener("click", () => { shown[id] = !shown[id]; route(); });
+    return button;
+  }
+
+  function historicalBlock() {
+    const hist = data.historical;
+    if (!hist || !(hist.equity || []).length) return el("p", { class: "note" }, "No historical simulation file is available.");
+    const details = el("details", { class: "historical" });
+    details.append(el("summary", {}, hist.label + " · " + hist.start + " to " + hist.end));
+    const body = el("div");
+    body.append(el("p", { class: "note" }, hist.kind + ". Cost: " + hist.cost + ". This curve is not the prospective paper account."));
+    if (hist.survivorship) body.append(el("p", { class: "note" }, hist.survivorship));
+    const box = el("div", { class: "chart-box" });
+    box.append(el("canvas", { id: "hist-chart", "aria-label": "Historical simulation equity" }));
+    body.append(box);
+    details.append(body);
+    details.addEventListener("toggle", () => { if (details.open) paintHistorical(); });
+    return details;
+  }
+
+  function paintHistorical() {
+    const canvas = document.getElementById("hist-chart");
+    const hist = data.historical;
+    if (!canvas || !window.Chart || !hist) return;
+    const ink = getComputedStyle(document.documentElement).getPropertyValue("--primary").trim();
+    new window.Chart(canvas, {
+      type: "line",
+      data: {
+        labels: hist.equity.map((row) => row.date),
+        datasets: [{ data: hist.equity.map((row) => row.equity), borderColor: ink, pointRadius: 0, borderWidth: 1.75, tension: 0.1 }],
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
+        scales: { x: { ticks: { maxTicksLimit: 6 } }, y: { ticks: { callback: (value) => Number(value).toLocaleString("en-CA") } } },
+      },
+    });
+  }
+
   function card(row, index) {
-    const article = el("article", { class: "panel" });
+    const article = el("article", { class: "panel card", id: index === 4 ? "last-card" : null });
     const top = el("div", { class: "card-top" });
     top.append(el("span", { class: "rank" }, String(index + 1).padStart(2, "0")));
     const ticker = row.ticker || "—";
-    top.append(el("span", { class: "initials", "aria-hidden": "true" }, ticker.slice(0, 2)));
+    top.append(el("span", { class: "initials", "aria-hidden": "true" }, ticker.replace(".TO", "").slice(0, 2)));
     article.append(top);
+    if (row.display_name) article.append(el("p", { class: "name" }, row.display_name));
     article.append(el("p", { class: "ticker" }, ticker));
     article.append(el("p", { class: "sector" }, row.sector || "Sector not recorded"));
+    if (row.close != null) {
+      const move = row.daily_change == null ? "" : "  " + fmtPct(row.daily_change);
+      article.append(el("p", { class: "scoreline" }, fmtMoney(row.close) + (row.close_date ? " · " + row.close_date : "") + move));
+    }
     const line = el("div", { class: "scoreline" });
     const value = score(row);
     line.append(el("span", {}, value == null ? "—" : String(value) + " / 100"));
-    const pips = el("span", { class: "pips", "aria-label": (row.top_five_agreement || 0) + " of 3 models" });
-    for (let i = 0; i < 3; i += 1) {
-      pips.append(el("i", { class: "pip" + (i < (row.top_five_agreement || 0) ? " on" : "") }));
-    }
-    line.append(pips);
+    line.append(el("span", {}, (row.top_five_agreement || 0) + "/3 models"));
     article.append(line);
     const band = riskFor(row.volatility_20d);
-    article.append(el("p", { class: "risk" }, band ? "Risk " + band.level + " · " + band.label : "Risk not recorded"));
-    article.append(el("p", { class: "note" }, "Proposed allocation 20%. Rank strength, not a probability."));
-    article.append(el("p", { class: "note" }, "Entry " + (row.entry || data.latest && data.latest.entry_date || "—") + " · Exit " + (row.exit || data.latest && data.latest.exit_date || "—")));
-    article.append(el("div", { class: "mini" }, "No price series in the recommendation record."));
-    article.append(el("p", { class: "why" }, row.rationale || "No rationale recorded."));
+    const risk = el("p", { class: "risk" });
+    if (band) {
+      const segs = el("span", { class: "segments", "aria-hidden": "true" });
+      for (let i = 1; i <= 5; i += 1) segs.append(el("i", { class: i <= band.level ? "on" : "" }));
+      risk.append(segs, document.createTextNode("Risk " + band.level + " · " + band.label));
+    }
+    article.append(risk);
+    article.append(el("p", { class: "why" }, row.rationale || ""));
     return article;
   }
 
   function recommendationsBlock() {
-    const wrap = el("section", { class: "span" });
+    const wrap = el("section", { class: "span", id: "week" });
+    const view = basketView();
     const head = el("div", { class: "row-head" });
-    head.append(el("h2", {}, "This week"));
-    const picks = (data.latest && data.latest.recommended) || [];
+    head.append(el("h2", {}, view.headline || "This week"));
+    const picks = view.role === "none" ? [] : ((data.latest && data.latest.recommended) || []);
     if (picks.length) {
-      const toggle = el("button", { class: "text-btn", type: "button", "aria-pressed": String(tableMode) }, tableMode ? "Cards" : "Table");
-      toggle.addEventListener("click", () => { tableMode = !tableMode; route(); });
+      const toggle = el("div", { class: "seg", role: "group", "aria-label": "Recommendation layout" });
+      ["Cards", "Table"].forEach((label) => {
+        const on = (label === "Table") === tableMode;
+        const button = el("button", { type: "button", "aria-pressed": String(on) }, label);
+        button.addEventListener("click", () => { tableMode = label === "Table"; route(); });
+        toggle.append(button);
+      });
       head.append(toggle);
     }
     wrap.append(head);
+    if (view.notice) wrap.append(el("p", { class: "note" }, view.notice));
     if (!picks.length) {
-      wrap.append(el("p", { class: "note" }, "No basket is on file. Cards appear after a close is scored. Nothing on this page is a sample portfolio."));
+      wrap.append(el("p", { class: "note" }, "No current basket."));
       return wrap;
     }
+    const latest = data.latest || {};
+    wrap.append(el("p", { class: "shared" },
+      "Signal " + (latest.signal_date || "—") + " · Entry " + (latest.entry_date || "—") + " · Exit " + (latest.exit_date || "—")
+      + " · " + (latest.deployment || "status not recorded")
+      + ". Proposed allocation is 20% each. The score is rank strength, not a probability of profit."));
     if (!tableMode) {
       const grid = el("div", { class: "cards" });
       picks.forEach((row, index) => grid.append(card(row, index)));
@@ -340,7 +426,7 @@
     } else {
       const table = el("table");
       const headRow = el("tr");
-      ["Rank", "Ticker", "Sector", "Score", "Agreement", "Risk"].forEach((name) => headRow.append(el("th", {}, name)));
+      ["Rank", "Name", "Ticker", "Score", "Agreement", "Risk"].forEach((name) => headRow.append(el("th", {}, name)));
       const thead = el("thead");
       thead.append(headRow);
       table.append(thead);
@@ -348,8 +434,8 @@
       picks.forEach((row, index) => {
         const tr = el("tr");
         const band = riskFor(row.volatility_20d);
-        [String(index + 1), row.ticker, row.sector || "—", score(row) == null ? "—" : String(score(row)),
-          String(row.top_five_agreement || 0) + "/3", band ? band.label : "—"].forEach((text) => tr.append(el("td", {}, text)));
+        [String(index + 1), row.display_name || "—", row.ticker, score(row) == null ? "—" : String(score(row)),
+          (row.top_five_agreement || 0) + "/3", band ? band.label : "—"].forEach((text) => tr.append(el("td", {}, text)));
         body.append(tr);
       });
       table.append(body);
@@ -357,7 +443,6 @@
       scroller.append(table);
       wrap.append(scroller);
     }
-    wrap.append(el("p", { class: "note" }, "A card is a recommendation. The simulated account buys only if it records a fill at the next open."));
     return wrap;
   }
 
@@ -455,7 +540,9 @@
   document.getElementById("fresh").textContent = "As of " + stamp;
   document.getElementById("collapse").addEventListener("click", () => {
     const collapsed = document.body.classList.toggle("side-collapsed");
-    document.getElementById("collapse").setAttribute("aria-expanded", String(!collapsed));
+    const button = document.getElementById("collapse");
+    button.setAttribute("aria-expanded", String(!collapsed));
+    button.setAttribute("aria-label", collapsed ? "Expand sidebar" : "Collapse sidebar");
   });
   document.querySelectorAll("[data-appearance]").forEach((button) => {
     button.addEventListener("click", () => applyAppearance(button.dataset.appearance, true));
@@ -468,4 +555,18 @@
   if (!location.hash) location.hash = "#/overview";
   route();
   document.body.classList.remove("is-booting");
+  if (new URLSearchParams(location.search).get("measure") === "1") {
+    const nav = document.querySelector(".tabbar");
+    const last = document.getElementById("last-card") || document.getElementById("week");
+    window.scrollTo(0, document.documentElement.scrollHeight);
+    const pre = document.createElement("pre");
+    pre.id = "layout-metrics";
+    pre.textContent = JSON.stringify({
+      scrollWidth: document.documentElement.scrollWidth,
+      clientWidth: document.documentElement.clientWidth,
+      lastBottom: last ? last.getBoundingClientRect().bottom : null,
+      navTop: nav ? nav.getBoundingClientRect().top : null,
+    });
+    document.body.append(pre);
+  }
 })();

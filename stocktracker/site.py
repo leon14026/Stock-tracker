@@ -3,6 +3,7 @@ paper-trading logs. Plain HTML + Chart.js; GitHub Pages serves it as-is."""
 
 from __future__ import annotations
 
+import csv
 import json
 import shutil
 from datetime import datetime, timezone
@@ -65,7 +66,6 @@ def score_out_of_100(percentile) -> int | None:
 def briefing(payload: dict) -> list[str]:
     """Sentences built only from the published files. No invented market story."""
     status = payload.get("status") or {}
-    meta = payload.get("metadata") or {}
     accounts = (payload.get("portfolio") or {}).get("accounts") or {}
     consensus = accounts.get("consensus") or {}
     xiu = accounts.get("XIU") or {}
@@ -73,14 +73,10 @@ def briefing(payload: dict) -> list[str]:
     latest = payload.get("latest")
     lines = []
     state = status.get("status")
-    signal = status.get("signal") or meta.get("next_scheduled_signal")
     equity = consensus.get("equity")
     cash = consensus.get("cash")
     if state == "waiting":
-        lines.append(
-            f"No recommendation has been recorded. The next scheduled close is {signal}."
-            if signal else "No recommendation has been recorded."
-        )
+        lines.append("The simulated account is waiting for the next scheduled close.")
     elif state == "stale":
         lines.append(status.get("reason") or "The latest close is not in the price files, so no new card was stored.")
     elif state == "error":
@@ -117,6 +113,43 @@ def briefing(payload: dict) -> list[str]:
     return lines
 
 
+def schedule_payload() -> dict:
+    from . import recommend
+    return {
+        "timezone": "America/Toronto",
+        "close": f"{recommend.CLOSE_HOUR:02d}:00",
+        "early_closes": {day: f"{hour:02d}:{minute:02d}" for day, (hour, minute) in recommend.EARLY_CLOSES.items()},
+        "holidays": sorted(recommend.HOLIDAYS),
+    }
+
+
+def historical_simulation() -> dict | None:
+    path = ROOT / "reports" / "replay" / "consensus" / "daily.csv"
+    if not path.exists():
+        return None
+    with path.open() as handle:
+        rows = list(csv.DictReader(handle))
+    if len(rows) < 2:
+        return None
+    step = max(1, len(rows) // 80)
+    picked = rows[::step]
+    if picked[-1]["date"] != rows[-1]["date"]:
+        picked.append(rows[-1])
+    note = ""
+    bias = ROOT / "reports" / "replay" / "robustness" / "recommendation.json"
+    if bias.exists():
+        note = (json.loads(bias.read_text()).get("survivorship") or {}).get("bias") or ""
+    return {
+        "label": "Historical simulation",
+        "kind": "funded-account backtest",
+        "start": rows[0]["date"],
+        "end": rows[-1]["date"],
+        "cost": "10 bps round trip on entry notional",
+        "survivorship": note,
+        "equity": [{"date": row["date"], "equity": round(float(row["equity"]), 2)} for row in picked],
+    }
+
+
 def live_payload(directory: Path | None = None) -> dict:
     directory = directory or (ROOT / "recommendations")
     status = _json(directory / "status.json", {})
@@ -138,6 +171,8 @@ def live_payload(directory: Path | None = None) -> dict:
         "transactions": transactions,
         "risk_bands": [{"below": limit, "level": level, "label": label} for limit, level, label in RISK_BANDS],
         "risk_note": RISK_NOTE,
+        "schedule": schedule_payload(),
+        "historical": historical_simulation(),
         "generated": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
     }
     payload["briefing"] = briefing(payload)
@@ -148,7 +183,7 @@ def _write_shell(out_dir: Path, name: str, payload: dict) -> Path:
     out_dir.mkdir(parents=True, exist_ok=True)
     assets = out_dir / "assets"
     assets.mkdir(exist_ok=True)
-    for filename in ("echo.css", "echo.js"):
+    for filename in ("echo.css", "echo.js", "echo_logic.js"):
         shutil.copy(WEB / filename, assets / filename)
     shutil.copy(WEB / "favicon.svg", out_dir / "favicon.svg")
     html = (WEB / "index.html").read_text().replace(
@@ -167,6 +202,7 @@ def write_preview(out_dir: Path) -> Path:
     if not payload.get("synthetic"):
         raise ValueError("the preview fixture must be marked synthetic")
     payload["mode"] = "preview"
+    payload["schedule"] = schedule_payload()
     payload["briefing"] = [
         "Synthetic preview for layout review. These names, prices and results are not recommendations and are not the live account.",
     ]
