@@ -18,3 +18,4 @@ reports/*
 !reports/forecasts/
 !reports/replay/
 recommendations/cache/
+recommendations/adaptive/cache/

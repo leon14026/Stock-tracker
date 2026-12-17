@@ -442,6 +442,96 @@ leaves that slot in cash. Synthetic cards
 live in `recommendations/examples/` and are not part of the real history.
 Nothing here is a promotion, and the historical leaderboard and paper logs stay put.
 
+## ECHO Adaptive (experimental)
+
+Written 2026-12-17, before any Adaptive result was looked at. The rules below
+are the test. A number from the run does not change them. A different window,
+a different weight, or a promotion is a new section, not an edit of this one.
+
+Hypothesis: a model that forgets development sessions older than two years
+fits the later years of the development tape better than the expanding-window
+consensus, which keeps every mature session back to the start. This can also
+fail. An unsuccessful result is still reported. Nothing here is promoted.
+
+The only experimental variable is the training window. Everything else stays
+on the consensus v1 rule:
+
+- ECHO-R seed 0, ECHO-Rank seed 0, and reversal. No other seed.
+- No peer features. The 23 price features and the existing tree settings stay.
+- Equal-weight percentile ranks, top five, ticker tie-break, no score gate.
+- One funded account, five slots, one round trip, skip an overlapping entry.
+- Primary cost 10 basis points. 20 and 30 are stress reports, not a search.
+- The existing embargo: the newest training trade exits on the first test day,
+  and training stops strictly before that embargo date.
+- Development rows only. The locked holdout from 2025-12-01 is not opened.
+  `final-test` is not run. The leaderboard and the consensus v1 files are
+  not rewritten.
+
+Adaptive 2Y, the only variant in this run:
+
+- Each fit uses 504 distinct labelled development sessions, not every session
+  since the start.
+- The fit is repeated every 63 labelled sessions.
+- Reversal does not train, so its saved scores are reused.
+- The expanding-window ECHO-R and ECHO-Rank scores are reused as the
+  comparison, restricted to the dates Adaptive actually scored. Adaptive
+  starts later, because 504 sessions plus the embargo is a little more history
+  than the expanding model's first test. The comparison uses that shared set
+  of dates only.
+- A finished fold is written before the next one starts. A resumed run reads
+  those files and does not refit them.
+
+What is reported, for Adaptive, the expanding consensus, and reversal, on
+that shared date set: total and annualized return, return by calendar year,
+maximum drawdown, daily Sharpe, win rate of filled baskets, turnover, and
+transaction cost paid. First-half and second-half compounded results.
+Paired weekly differences with a moving-block bootstrap, blocks of 4 weeks,
+5,000 resamples, 95%, seed 0. These intervals are not a pass/fail rule and
+they are not Bonferroni-adjusted. Also the same weeks against XIU bought at
+the first fill and held to the last exit, and against XIU entered and exited
+with each basket. Cumulative equity is saved beside the report. Rolling
+52-week compounded returns are summarised by their latest, worst and best
+value. `promoted` stays false.
+
+The weekday job does not run this historical refit.
+
+Prospective book, separate from the historical report:
+
+`echo-adaptive-2y` is a second paper account. It has its own cache, its own
+recommendation history, its own transactions and its own 100,000 CAD. It uses
+the same weekly clock as consensus v1. It never writes a card for a close
+that has not happened, and it never rewrites a card it has already stored.
+The consensus files are a different directory. An Adaptive failure is not
+allowed to fail the consensus step.
+
+The prospective fit, until a later review says otherwise, is one frozen fit
+on the latest 504 labelled development sessions. It does not roll forward.
+That is deliberate. The live consensus policy is still "fit once on frozen
+development rows." A rolling prospective fit would conflict with that policy,
+so it is not wired in.
+
+The gap is explicit. Those 504 sessions end before 2025-12-01. The locked
+holdout, and every later session until a post-launch trade has finished and
+its label is mature, are not in the fit. The first such label cannot exist
+before the exit of a basket signalled on or after 2026-12-18. The frozen
+sessions and any later accepted sessions are not one continuous window, and
+the metadata must say so.
+
+Proposed for review, not implemented: after launch, a session may join the
+window only when its own exit close is in the live cache, its signal is on
+or after 2026-12-18, and the date is outside the locked holdout. Every 63
+such matured sessions, refit on the latest 504 sessions from the frozen tail
+plus those new rows, still leaving the gap unfilled. A refit must not change
+a recommendation already recorded. Until that proposal is accepted, the
+shadow account keeps the single frozen fit.
+
+Later research, not part of this run and not a reason to delay it: a
+252-session window, a 756-session window, and exponential weights with a
+252-session half-life. They need one shared evaluation period, with any
+longer pairwise span labelled as longer. All of them are reported, including
+the ones that do worse. No rule in this file picks a winner or replaces
+consensus v1.
+
 ## Rest of the tracker
 
 - Weekly paper picks start after each Friday close. Watch the first few.

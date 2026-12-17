@@ -10,6 +10,9 @@
     ["reversal", "Reversal", false],
     ["XIU_matched", "XIU Matched Timing", false],
   ];
+  if (data.adaptive && data.adaptive.prospective) {
+    SERIES.push(["adaptive", "ECHO Adaptive 2Y", false]);
+  }
   const RANGES = ["1W", "1M", "3M", "6M", "YTD", "1Y", "All"];
   let chart;
   let startClock = null;
@@ -42,6 +45,10 @@
   }
 
   function curve(name) {
+    if (name === "adaptive") {
+      const book = ((((data.adaptive || {}).prospective || {}).performance || {}).accounts || {}).adaptive;
+      return (book && book.equity_curve) || [];
+    }
     const fromPerf = (((data.performance || {}).accounts || {})[name] || {}).equity_curve;
     return fromPerf || account(name).equity_curve || [];
   }
@@ -215,6 +222,7 @@
     const colors = {
       consensus: getComputedStyle(document.documentElement).getPropertyValue("--primary").trim(),
       XIU: ink, gbm_r: "#147D52", gbm_rank: "#8A6A2F", reversal: "#B54747", XIU_matched: "#3E6B8A",
+      adaptive: "#1F6B4A",
     };
     const sets = Object.entries(aligned.series).map(([id, values]) => {
       const sliced = keep.map((index) => values[index]);
@@ -225,7 +233,7 @@
         borderColor: colors[id] || ink,
         backgroundColor: "transparent",
         borderWidth: id === "consensus" ? 2.25 : 1.5,
-        borderDash: id === "XIU" || id === "XIU_matched" ? [5, 4] : undefined,
+        borderDash: id === "adaptive" ? [2, 3] : (id === "XIU" || id === "XIU_matched" ? [5, 4] : undefined),
         pointRadius: window.EchoLogic.markerRadii(labels, [...events], id, marks),
         pointHoverRadius: 4,
         spanGaps: false,
@@ -323,8 +331,9 @@
 
   function seriesButton(id, label) {
     const button = el("button", { type: "button", "aria-pressed": String(!!shown[id]) }, label);
-    if (id === "consensus" || id === "XIU") {
-      button.prepend(el("i", { class: "swatch" + (id === "XIU" ? " dashed" : ""), "aria-hidden": "true" }));
+    if (id === "consensus" || id === "XIU" || id === "adaptive") {
+      const style = id === "XIU" ? " dashed" : (id === "adaptive" ? " dotted" : "");
+      button.prepend(el("i", { class: "swatch" + style, "aria-hidden": "true" }));
     }
     if (curve(id).length < 2) button.disabled = true;
     button.addEventListener("click", () => { shown[id] = !shown[id]; route(); });
@@ -458,36 +467,45 @@
     return grid;
   }
 
+  function historyCard(row) {
+    const panel = el("article", { class: "panel" });
+    panel.append(el("h2", {}, row.signal_date || "Undated"));
+    panel.append(el("p", { class: "note" }, "Entry " + (row.entry_date || "—") + " · Exit " + (row.exit_date || "—") + " · " + (row.deployment || "status not recorded")));
+    (row.recommended || []).forEach((pick) => panel.append(el("p", { class: "ticker" }, pick.ticker)));
+    return panel;
+  }
+
   function recommendationsPage() {
     const page = el("div");
     page.append(el("p", { class: "kicker" }, "Recommendations"));
     page.append(el("h1", {}, "Recorded baskets"));
     page.append(el("p", { class: "note" }, "History lists recommendations. A purchase exists only when the simulated account shows a fill."));
     const history = data.history || [];
-    if (!history.length) {
-      page.append(el("p", {}, "The history is empty. " + ((data.status || {}).reason || "")));
-      return page;
-    }
-    history.forEach((row) => {
-      const panel = el("article", { class: "panel" });
-      panel.append(el("h2", {}, row.signal_date || "Undated"));
-      panel.append(el("p", { class: "note" }, "Entry " + (row.entry_date || "—") + " · Exit " + (row.exit_date || "—") + " · " + (row.deployment || "status not recorded")));
-      (row.recommended || []).forEach((pick) => panel.append(el("p", { class: "ticker" }, pick.ticker)));
-      page.append(panel);
-    });
+    if (!history.length) page.append(el("p", {}, "The consensus history is empty. " + ((data.status || {}).reason || "")));
+    history.forEach((row) => page.append(historyCard(row)));
+    const adaptive = el("section");
+    adaptive.append(el("h2", {}, "ECHO Adaptive 2Y"));
+    adaptive.append(el("p", { class: "note" }, "A separate experimental book. These cards are not the consensus history."));
+    const rows = (((data.adaptive || {}).prospective || {}).history) || [];
+    if (!rows.length) adaptive.append(el("p", {}, "Adaptive has not recorded a basket."));
+    rows.forEach((row) => adaptive.append(historyCard(row)));
+    page.append(adaptive);
     return page;
   }
 
   function portfolioPage() {
     const page = el("div");
-    page.append(el("p", { class: "kicker" }, "Six simulated accounts"));
+    page.append(el("p", { class: "kicker" }, "Simulated accounts"));
     page.append(el("h1", {}, "Portfolio"));
-    page.append(el("p", { class: "note" }, "Each account starts at 100,000 CAD. No brokerage is connected."));
+    page.append(el("p", { class: "note" }, "Each account starts at 100,000 CAD. Adaptive is a separate book. No brokerage is connected."));
     const table = el("table");
     const hr = el("tr");
     ["Account", "Equity", "Cash", "Drawdown", "Positions"].forEach((name) => hr.append(el("th", {}, name)));
     table.append(hr);
-    Object.entries((data.portfolio || {}).accounts || {}).forEach(([name, book]) => {
+    const books = Object.entries((data.portfolio || {}).accounts || {});
+    const extra = ((((data.adaptive || {}).prospective || {}).portfolio || {}).accounts) || {};
+    Object.entries(extra).forEach(([name, book]) => books.push([name, book]));
+    books.forEach(([name, book]) => {
       const tr = el("tr");
       [book.role || name, fmtMoney(book.equity), fmtMoney(book.cash), fmtPct(book.drawdown || 0), String((book.positions || []).length)]
         .forEach((text) => tr.append(el("td", {}, text)));
@@ -523,6 +541,33 @@
     page.append(el("p", { class: "note" }, "The existing scoreboard is unchanged. It is a historical overlapping-account backtest, separate from the prospective paper accounts on Overview."));
     const link = el("a", { href: "lab.html" }, "Open the scoreboard");
     page.append(link);
+    const study = (data.adaptive || {}).historical;
+    const panel = el("section", { class: "panel" });
+    panel.append(el("h2", {}, "ECHO Adaptive 2Y, historical"));
+    panel.append(el("p", { class: "note" }, "Development-period simulation. It is not the prospective Adaptive account and it is not the live consensus account."));
+    if (!study) {
+      panel.append(el("p", {}, "The historical comparison has not been published."));
+    } else {
+      const table = el("table");
+      const head = el("tr");
+      ["Account", "Total return", "Sharpe", "Max drawdown", "Win rate"].forEach((label) => head.append(el("th", {}, label)));
+      table.append(head);
+      Object.entries(study.accounts || {}).forEach(([name, row]) => {
+        const tr = el("tr");
+        [name, fmtPct(row.total_return), row.sharpe_daily == null ? "—" : String(row.sharpe_daily),
+          fmtPct(row.max_drawdown), row.win_rate == null ? "—" : fmtPct(row.win_rate)]
+          .forEach((text) => tr.append(el("td", {}, text)));
+        table.append(tr);
+      });
+      panel.append(table);
+      const paired = (study.paired || {}).adaptive_minus_expanding;
+      if (paired) {
+        panel.append(el("p", { class: "note" },
+          "Adaptive minus expanding consensus, mean weekly difference " + fmtPct(paired.mean_diff)
+          + " , interval " + fmtPct(paired.ci_lo) + " to " + fmtPct(paired.ci_hi) + "."));
+      }
+    }
+    page.append(panel);
     return page;
   }
 
