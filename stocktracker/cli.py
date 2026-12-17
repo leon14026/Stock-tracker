@@ -13,6 +13,8 @@
     python -m stocktracker paper-report   live paper-trading scoreboard
     python -m stocktracker final-test     the locked holdout year, ONCE
     python -m stocktracker recommend      experimental ECHO consensus card (not the leaderboard)
+    python -m stocktracker adaptive      ECHO Adaptive 2Y historical window (does not promote)
+    python -m stocktracker adaptive-shadow  separate Adaptive paper account (does not touch consensus)
     python -m stocktracker forecast       run Kronos + Chronos (pretrained, needs torch)
     python -m stocktracker market-call    collect + score BNN Market Call picks
     python -m stocktracker news           press-release sitemaps (polite) + stored headlines
@@ -32,7 +34,7 @@ import argparse
 
 import pandas as pd
 
-from . import (audit, backtest, coverage, data, echo, evaluate, features, fingerprint, foundation, freeze,
+from . import (adaptive, audit, backtest, coverage, data, echo, evaluate, features, fingerprint, foundation, freeze,
                gdelt, marketcall, model, news, paper, recommend, replay, repro, robustness, site, study, synthetic)
 from . import config as cfg
 
@@ -390,6 +392,42 @@ def cmd_recommend(a):
         raise SystemExit(1)
 
 
+def cmd_adaptive(a):
+    """Historical Adaptive 2Y evaluation. Does not open the holdout or rewrite consensus."""
+    s = cfg.load()
+    study.require_frozen(s)
+    proj = Project(s, research=True)
+    report = adaptive.execute(s, proj.bars, proj.market)
+    paired = report["paired"]["adaptive_minus_expanding"]
+    print(f"Adaptive 2Y vs expanding consensus: mean weekly difference {paired['mean_diff']}")
+    print(f"Interval [{paired['ci_lo']}, {paired['ci_hi']}] over {paired['weeks']} weeks.")
+    print("Experimental. Not a promotion. The consensus account was not changed.")
+
+
+def cmd_adaptive_shadow(a):
+    """Prospective Adaptive book. A failure here must not be treated as a consensus failure."""
+    from datetime import datetime
+    from pathlib import Path
+
+    now = None
+    if getattr(a, "as_of", None):
+        now = datetime.fromisoformat(a.as_of)
+        if now.tzinfo is None:
+            now = now.replace(tzinfo=recommend.TORONTO)
+    bars = market = fitted = None
+    if getattr(a, "prices", None):
+        bars, market = recommend.load_price_dir(a.prices)
+    if getattr(a, "models", None):
+        import joblib
+        fitted = joblib.load(a.models)
+    directory = Path(a.directory) if getattr(a, "directory", None) else None
+    result = adaptive.run_shadow(now=now, directory=directory, bars=bars, market=market, fitted=fitted)
+    print(f"ECHO Adaptive 2Y: {result['status']} ({result['signal']}). {result['reason']}")
+    print("Separate paper account. Not a promotion and not a real-money order.")
+    if result["status"] in ("error", "stale"):
+        raise SystemExit(1)
+
+
 def cmd_replay(a):
     """Replay one funded account from scores already written to disk.
 
@@ -531,6 +569,15 @@ def main(argv=None):
     rec.add_argument("--directory", default=None, help="where the recommendation files are written")
     rec.add_argument("--models", default=None, help="fitted-model file; default fits the frozen development set")
     rec.set_defaults(fn=cmd_recommend)
+
+    ad = sub.add_parser("adaptive", help="ECHO Adaptive 2Y historical window (does not promote)")
+    ad.set_defaults(fn=cmd_adaptive)
+    ash = sub.add_parser("adaptive-shadow", help="separate Adaptive paper account (does not touch consensus)")
+    ash.add_argument("--as-of", default=None)
+    ash.add_argument("--prices", default=None)
+    ash.add_argument("--directory", default=None)
+    ash.add_argument("--models", default=None)
+    ash.set_defaults(fn=cmd_adaptive_shadow)
 
     ry = sub.add_parser("replay", help="one funded account from saved scores (does not replace the leaderboard)")
     ry.add_argument("--model", default="gbm_r")

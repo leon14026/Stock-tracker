@@ -442,6 +442,157 @@ leaves that slot in cash. Synthetic cards
 live in `recommendations/examples/` and are not part of the real history.
 Nothing here is a promotion, and the historical leaderboard and paper logs stay put.
 
+## ECHO Adaptive (experimental)
+
+Written 2026-12-17, before any Adaptive result was looked at. The rules below
+are the test. A number from the run does not change them. A different window,
+a different weight, or a promotion is a new section, not an edit of this one.
+
+Hypothesis: a model that forgets development sessions older than two years
+fits the later years of the development tape better than the expanding-window
+consensus, which keeps every mature session back to the start. This can also
+fail. An unsuccessful result is still reported. Nothing here is promoted.
+
+The only experimental variable is the training window. Everything else stays
+on the consensus v1 rule:
+
+- ECHO-R seed 0, ECHO-Rank seed 0, and reversal. No other seed.
+- No peer features. The 23 price features and the existing tree settings stay.
+- Equal-weight percentile ranks, top five, ticker tie-break, no score gate.
+- One funded account, five slots, one round trip, skip an overlapping entry.
+- Primary cost 10 basis points. 20 and 30 are stress reports, not a search.
+- The existing embargo: the newest training trade exits on the first test day,
+  and training stops strictly before that embargo date.
+- Development rows only. The locked holdout from 2025-12-01 is not opened.
+  `final-test` is not run. The leaderboard and the consensus v1 files are
+  not rewritten.
+
+Adaptive 2Y, the only variant in this run:
+
+- Each fit uses 504 distinct labelled development sessions, not every session
+  since the start.
+- The fit is repeated every 63 labelled sessions.
+- Reversal does not train, so its saved scores are reused on the same rows.
+- The expanding comparison is refit on this same schedule. It is not the saved
+  v1 score file. Those files stay untouched. Each block has the same start,
+  the same end, the same embargo and the same latest training session.
+  Adaptive uses the 504 sessions before that embargo. The expanding refit uses
+  every eligible session before that same embargo. The scored rows match.
+- A checkpoint is reused only when its block, embargo and training span match
+  this plan. A mismatch is refit.
+
+What is reported, for Adaptive, the aligned expanding refit, and reversal, on
+that shared date set: total and annualized return, return by calendar year,
+maximum drawdown, daily Sharpe, win rate of filled baskets, turnover, and
+transaction cost paid. First-half and second-half compounded results.
+Paired weekly differences with a moving-block bootstrap, blocks of 4 weeks,
+5,000 resamples, 95%, seed 0. These intervals are not a pass/fail rule and
+they are not Bonferroni-adjusted. Cumulative equity is saved beside the report.
+Rolling 52-week compounded returns are summarised by their latest, worst and
+best value. Weekly compounding has to match each account's ending equity
+through 2025-11-28. `promoted` stays false.
+
+XIU buy-and-hold is one round trip from the first fill to the last exit.
+Matched XIU is a separate fully funded account: one slot, the whole account,
+the same accepted entry and exit dates, the same cost, and cash between
+baskets. It is not one name inside a five-slot book.
+
+One more research comparison, fixed before it is measured. Exponential decay
+uses the same blocks and the same expanding history as the aligned baseline.
+Both learned components get sample weight `2 ** (-age / 252)`, where age is
+the number of eligible sessions before the newest training session in that
+fold. Every name on a session shares that weight. The half-life is 252
+sessions. Reversal, seed 0, features, targets, rank aggregation, costs and
+trading rules stay put. It is reported beside the others. It is not a
+candidate and it does not choose a model.
+
+The weekday job does not run this historical refit.
+
+Prospective book, separate from the historical report:
+
+`echo-adaptive-2y` is a second paper account. It has its own cache, its own
+recommendation history, its own transactions and its own 100,000 CAD. It uses
+the same weekly clock as consensus v1. It never writes a card for a close
+that has not happened, and it never rewrites a card it has already stored.
+The consensus files are a different directory. An Adaptive failure is not
+allowed to fail the consensus step.
+
+The prospective fit, until a later review says otherwise, is one frozen fit
+on the latest 504 labelled development sessions. It does not roll forward.
+That is deliberate. The live consensus policy is still "fit once on frozen
+development rows." A rolling prospective fit would conflict with that policy,
+so it is not wired in.
+
+The gap is explicit. Those 504 sessions end before 2025-12-01. The locked
+holdout, and every later session until a post-launch trade has finished and
+its label is mature, are not in the fit. The first such label cannot exist
+before the exit of a basket signalled on or after 2026-12-18. The frozen
+sessions and any later accepted sessions are not one continuous window, and
+the metadata must say so.
+
+Proposed for review, not implemented: after launch, a session may join the
+window only when its own exit close is in the live cache, its signal is on
+or after 2026-12-18, and the date is outside the locked holdout. Every 63
+such matured sessions, refit on the latest 504 sessions from the frozen tail
+plus those new rows, still leaving the gap unfilled. A refit must not change
+a recommendation already recorded. Until that proposal is accepted, the
+shadow account keeps the single frozen fit.
+
+Still not in this run: a 252-session window and a 756-session window. The
+exponential weights above are the one extra comparison, with the half-life
+fixed at 252 before the rerun. No rule in this file picks a winner or
+replaces consensus v1.
+
+### Result, corrected after the alignment
+
+The first pass compared Adaptive with the saved v1 scores, whose refit dates
+sit eight sessions away, and it funded matched XIU as one name in five slots.
+Those expanding totals and the +7.4% matched-XIU figure are withdrawn. The
+numbers below were measured after the shared schedule and the fully funded
+XIU slot were in place. The rules were not changed to chase them.
+`reports/replay/adaptive/comparison.json` is that rerun. 1,236 sessions,
+57,603 rows, 259 weeks, 2020-12-18 through 2025-11-21. The week calendar
+runs through 2025-11-28. Twenty folds. `promoted` is false. The holdout was
+not opened. The saved v1 score files were not rewritten.
+
+Adaptive returned +268.4% (30.2% annualized). The aligned expanding refit
+returned +201.6% (25.1%). Reversal returned +194.5% (24.5%). The decay
+comparison, half-life 252, returned +268.6% (30.3%). Maximum drawdown was
+-25.0%, -27.1%, -19.6% and -19.2%. Daily Sharpe was 1.32, 1.12, 1.10 and
+1.31. Filled-basket win rate was 57.3%, 54.6%, 54.1% and 58.3%. Turnover was
+0.86, 0.84, 0.91 and 0.87. Costs charged were 45,740 CAD, 38,232 CAD,
+36,127 CAD and 44,306 CAD. At 20 and 30 basis points Adaptive's total return
+was +196.3% and +138.4%.
+
+Adaptive's calendar years, then the aligned expanding refit: 2020 +1.9% and
++1.9% (the first fold is the same 504 sessions), 2021 +42.2% and +30.3%,
+2022 +25.2% and +23.8%, 2023 +26.2% and +12.0%, 2024 +22.5% and +15.0%,
+2025 +31.3% and +42.4%. Compounded halves: Adaptive +109.5% then +75.9%;
+expanding +75.7% then +71.7%. Adaptive's lead is larger in the first half
+than in the second.
+
+Adaptive minus the aligned expanding refit averaged +0.073% a week. The 95%
+moving-block interval, 4-week blocks, 5,000 resamples, seed 0, runs from
+-0.108% to +0.257% and includes zero. The half means are +0.135% and +0.012%
+a week. Against reversal the mean is +0.087% a week and that interval also
+includes zero. Decay minus the same expanding refit averages +0.074% a week,
+and its interval also includes zero. Decay is reported, not selected.
+
+Buy-and-hold XIU returned +106.6%. Fully funded matched XIU, one slot on the
+same entry and exit dates, returned +39.4%. Adaptive minus that book averages
++0.403% a week, and the interval runs from +0.167% to +0.664%. Weekly
+compounding matches ending equity for every account, including matched XIU.
+Adaptive's rolling 52-week results end at +22.0%, worst +3.5%, best +64.8%.
+
+The rerun took 92 seconds. Adaptive's 40 checkpoints were reused. The
+expanding refit and the decay fit were new. One frozen shadow fit remains
+the only fit the weekday job runs.
+
+The interval against the aligned expanding model still includes zero, so
+this is not a promotion. The frozen universe has no delisted names. The
+prospective account is the single frozen 2Y fit, not these rolling fits, and
+it has not traded yet.
+
 ## Rest of the tracker
 
 - Weekly paper picks start after each Friday close. Watch the first few.

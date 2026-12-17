@@ -176,7 +176,44 @@ def live_payload(directory: Path | None = None) -> dict:
         "generated": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
     }
     payload["briefing"] = briefing(payload)
+    payload["adaptive"] = adaptive_view()
     return payload
+
+
+def adaptive_view() -> dict | None:
+    """Prospective Adaptive files and the historical report, kept apart."""
+    directory = ROOT / "recommendations" / "adaptive"
+    report = ROOT / "reports" / "replay" / "adaptive" / "comparison.json"
+    prospective = None
+    if (directory / "status.json").exists():
+        latest_path = directory / "latest_recommendations.json"
+        prospective = {
+            "status": _json(directory / "status.json", {}),
+            "portfolio": _json(directory / "portfolio.json", {"accounts": {}}),
+            "performance": _json(directory / "performance.json", {"accounts": {}}),
+            "history": _json(directory / "recommendation_history.json", []),
+            "latest": _json(latest_path, None) if latest_path.exists() else None,
+            "metadata": _json(directory / "model_metadata.json", {}),
+        }
+    historical = None
+    if report.exists():
+        full = json.loads(report.read_text())
+        historical = {
+            "label": "Historical simulation",
+            "separate_from_prospective": True,
+            "model_version": full.get("model_version"),
+            "promoted": False,
+            "evaluation_dates": full.get("evaluation_dates"),
+            "accounts": full.get("accounts"),
+            "paired": full.get("paired"),
+            "rolling_52": full.get("rolling_52"),
+            "folds": {key: (full.get("folds") or {}).get(key)
+                      for key in ("count", "window", "step", "first_test", "last_test")},
+            "gap": full.get("gap"),
+        }
+    if prospective is None and historical is None:
+        return None
+    return {"prospective": prospective, "historical": historical}
 
 
 def _write_shell(out_dir: Path, name: str, payload: dict) -> Path:

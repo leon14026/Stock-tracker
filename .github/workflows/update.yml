@@ -175,6 +175,13 @@ jobs:
         id: recommend
         run: python -m stocktracker recommend
 
+      # A separate paper account. Its failure must not stop consensus or the site.
+      - name: ECHO Adaptive 2Y shadow
+        id: adaptive
+        continue-on-error: true
+        timeout-minutes: 25
+        run: python -m stocktracker adaptive-shadow
+
       - name: Build site
         if: success() || steps.recommend.outcome == 'failure'
         run: python -m stocktracker build-site
