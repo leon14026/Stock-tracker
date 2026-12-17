@@ -183,7 +183,7 @@ def test_the_site_renders_the_live_benchmark_table(live, monkeypatch, tmp_path):
                         lambda t: _bars(["2026-12-11"], [50], [51]))
     summ = paper.summary(s, _bars(["2026-12-11"], [100], [101]))
     from stocktracker import site
-    out = site.build(s, summ, out_dir=tmp_path / "site")
-    html = out.read_text()
+    site.build(s, summ, out_dir=tmp_path / "site")
+    html = (tmp_path / "site" / "lab.html").read_text()
     assert "function dayTable" in html and "(same days)" in html
     assert '"benchmarks"' in html and '"FUNDA"' in html

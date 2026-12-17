@@ -162,22 +162,22 @@ jobs:
         timeout-minutes: 90
         run: python -m stocktracker repro --if-requested --minutes 75
 
-      - name: Build site
-        run: python -m stocktracker build-site
-
       - name: Cache fitted recommendation models
         uses: actions/cache@v4
         with:
           path: recommendations/cache
           key: echo-consensus-v1-${{ hashFiles('research/MANIFEST.json') }}
 
-      # After the TSX close (the cron is 17:30 Toronto in December, later in summer).
-      # December 24, 2026 closes at 13:00, which is still before this run.
-      # A failure here turns the job red after the research steps. The commit
-      # below still saves status.json. It does not change the leaderboard.
+      # Settle the book before the site is built, so the published dashboard
+      # sees the latest card and the latest marks. December 24 closes at 13:00
+      # Toronto; this job runs at 17:30 Toronto in December.
       - name: Experimental recommendations
         id: recommend
         run: python -m stocktracker recommend
+
+      - name: Build site
+        if: success() || steps.recommend.outcome == 'failure'
+        run: python -m stocktracker build-site
 
       - name: Commit paper logs and reports
         if: success() || steps.recommend.outcome == 'failure'

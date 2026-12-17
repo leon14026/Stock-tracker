@@ -20,8 +20,10 @@ still starts on 2025-12-01. Nothing is promoted, and nothing here places a
 real-money order. The historical leaderboard and the paper logs were not
 replaced by the funded-account results.
 
-What remains for the product is the website (Phase 4), from a separate design
-brief. The first experimental card can be written after the 18 December 2026
+What remains for the product is the website (Phase 4). The first slice is the
+ECHO overview: identity, navigation, the waiting dashboard, and the live
+recommendation files. The other product pages and the research redesign follow
+after that direction is reviewed. The first experimental card can be written after the 18 December 2026
 TSX close, and only if that session's prices are in the live cache. Until
 then `recommendations/status.json` says waiting and
 `recommendations/recommendation_history.json` is empty. Synthetic examples

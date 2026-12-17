@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light" data-appearance="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ECHO</title>
+<meta name="description" content="ECHO, an experimental simulated portfolio of Canadian stocks. Not a broker and not a probability of profit.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@420;520;600&family=Newsreader:opsz,wght@6..72,450;6..72,560&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/echo.css">
+</head>
+<body class="is-booting">
+<a class="skip" href="#main">Skip to content</a>
+<div class="app">
+  <aside class="side" id="side">
+    <div class="brand">
+      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
+        <path d="M5 25c6-1.2 8.5-7.5 9-14"/>
+        <path d="M11 26.5c5-2.4 7-8.5 6-15.5"/>
+        <path d="M17.5 27.5c4.2-3.6 5.2-9.5 2.8-16.5"/>
+      </svg>
+      <div class="brand-name">
+        <svg class="wordmark" viewBox="0 0 118 28" role="img" aria-label="ECHO">
+          <path d="M4 5h16M4 5v18M4 14h11M4 23h16"/>
+          <path d="M46 7.2a8.2 8.2 0 1 0 .2 13.6"/>
+          <path d="M60 5v18M76 5v18M60 14h16"/>
+          <circle cx="98" cy="14" r="8.2"/>
+        </svg>
+        <span class="badge">Experimental</span>
+      </div>
+    </div>
+    <button type="button" class="collapse" id="collapse" aria-expanded="true" aria-controls="side" aria-label="Collapse sidebar">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 L5 8 L10 13"/></svg>
+    </button>
+    <nav class="nav" aria-label="Primary">
+      <a href="#/overview" data-route="overview"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2" width="5" height="5"/><rect x="9" y="2" width="5" height="5"/><rect x="2" y="9" width="5" height="5"/><rect x="9" y="9" width="5" height="5"/></svg>Overview</a>
+      <a href="#/recommendations" data-route="recommendations"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4h10M3 8h10M3 12h7"/></svg>Recommendations</a>
+      <a href="#/portfolio" data-route="portfolio"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="4" width="12" height="9"/><path d="M5 4V3h6v1"/></svg>Portfolio</a>
+      <a href="#/explore" data-route="explore"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4"/><path d="M10 10l3 3"/></svg>Explore</a>
+      <a href="#/lab" data-route="lab"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3h7l3 3v7H3z"/><path d="M10 3v3h3"/></svg>Research Lab</a>
+    </nav>
+    <div class="side-foot">
+      <p class="fresh" id="fresh"></p>
+      <fieldset class="appearance">
+        <legend>Appearance</legend>
+        <div class="seg" role="radiogroup" aria-label="Appearance">
+          <button type="button" data-appearance="light" role="radio" aria-checked="true">Light</button>
+          <button type="button" data-appearance="dark" role="radio" aria-checked="false">Dark</button>
+          <button type="button" data-appearance="system" role="radio" aria-checked="false">System</button>
+        </div>
+      </fieldset>
+    </div>
+  </aside>
+  <div class="stage">
+    <main id="main" tabindex="-1"></main>
+  </div>
+</div>
+<nav class="tabbar" aria-label="Primary mobile">
+  <a href="#/overview" data-route="overview"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2" width="5" height="5"/><rect x="9" y="2" width="5" height="5"/><rect x="2" y="9" width="5" height="5"/><rect x="9" y="9" width="5" height="5"/></svg>Overview</a>
+  <a href="#/recommendations" data-route="recommendations"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4h10M3 8h10M3 12h7"/></svg>Picks</a>
+  <a href="#/portfolio" data-route="portfolio"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="4" width="12" height="9"/><path d="M5 4V3h6v1"/></svg>Portfolio</a>
+  <a href="#/explore" data-route="explore"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4"/><path d="M10 10l3 3"/></svg>Explore</a>
+  <a href="#/lab" data-route="lab"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3h7l3 3v7H3z"/><path d="M10 3v3h3"/></svg>Lab</a>
+</nav>
+<script id="echo-data" type="application/json">__ECHO_DATA__</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js"></script>
+<script src="assets/echo_logic.js"></script>
+<script src="assets/echo.js"></script>
+</body>
+</html>

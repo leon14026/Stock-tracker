@@ -3,7 +3,9 @@ paper-trading logs. Plain HTML + Chart.js; GitHub Pages serves it as-is."""
 
 from __future__ import annotations
 
+import csv
 import json
+import shutil
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -12,12 +14,199 @@ from .config import ROOT
 from .evaluate import REPORTS
 
 SITE_DIR = ROOT / "site"
+WEB = Path(__file__).resolve().parent / "web"
 REPO_URL = "https://github.com/leon14026/Stock-tracker"
+# 20-session daily-return volatility. Fixed bands, not a safety promise.
+RISK_BANDS = (
+    (0.01, 1, "Very low"),
+    (0.015, 2, "Low"),
+    (0.02, 3, "Moderate"),
+    (0.03, 4, "High"),
+)
+RISK_NOTE = (
+    "Risk uses 20-session daily-return volatility and these fixed bands: "
+    "under 1% very low, under 1.5% low, under 2% moderate, under 3% high, "
+    "otherwise very high. A lower band is not a promise of safety, and the "
+    "score beside it is a rank, not a probability of profit."
+)
 
 
 def _read(name: str):
     p = REPORTS / name
     return json.loads(p.read_text()) if p.exists() else None
+
+
+def _json(path: Path, default):
+    if not path.exists():
+        return default
+    data = json.loads(path.read_text())
+    if isinstance(data, dict) and data.get("synthetic"):
+        raise ValueError(f"{path.name} is a synthetic example and cannot be published")
+    if isinstance(data, list) and any(isinstance(row, dict) and row.get("synthetic") for row in data):
+        raise ValueError(f"{path.name} contains a synthetic example and cannot be published")
+    return data
+
+
+def risk_band(vol) -> dict | None:
+    if vol is None:
+        return None
+    vol = float(vol)
+    for limit, level, label in RISK_BANDS:
+        if vol < limit:
+            return {"level": level, "label": label, "volatility": vol}
+    return {"level": 5, "label": "Very high", "volatility": vol}
+
+
+def score_out_of_100(percentile) -> int | None:
+    if percentile is None:
+        return None
+    return int(round(float(percentile) * 100))
+
+
+def briefing(payload: dict) -> list[str]:
+    """Sentences built only from the published files. No invented market story."""
+    status = payload.get("status") or {}
+    accounts = (payload.get("portfolio") or {}).get("accounts") or {}
+    consensus = accounts.get("consensus") or {}
+    xiu = accounts.get("XIU") or {}
+    history = payload.get("history") or []
+    latest = payload.get("latest")
+    lines = []
+    state = status.get("status")
+    equity = consensus.get("equity")
+    cash = consensus.get("cash")
+    if state == "waiting":
+        lines.append("The simulated account is waiting for the next scheduled close.")
+    elif state == "stale":
+        lines.append(status.get("reason") or "The latest close is not in the price files, so no new card was stored.")
+    elif state == "error":
+        lines.append(status.get("reason") or "The last recommendation run failed before the book could be marked.")
+    elif latest and latest.get("recommended"):
+        names = ", ".join(row.get("ticker") for row in latest["recommended"] if row.get("ticker"))
+        lines.append(
+            f"The latest recorded basket is {latest.get('signal_date')}, naming {names}. "
+            "A name on that list is a recommendation, not a purchase, until the simulated account records a fill."
+        )
+    else:
+        lines.append("There is no recorded recommendation basket.")
+    if equity is not None and cash is not None:
+        lines.append(
+            f"The simulated consensus account is at {equity:,.2f} CAD, of which {cash:,.2f} is cash."
+        )
+    if consensus.get("positions"):
+        held = ", ".join(row.get("ticker") for row in consensus["positions"] if row.get("ticker"))
+        lines.append(f"Open consensus positions: {held}.")
+    elif equity is not None:
+        lines.append("The consensus account has no open stock position.")
+    if not history:
+        lines.append("Prospective performance has not started, so this page does not compare the account with XIU yet.")
+    elif xiu.get("equity") is not None and equity is not None and xiu.get("bought"):
+        gap = float(equity) - float(xiu["equity"])
+        lines.append(
+            f"Against XIU buy-and-hold, the consensus account differs by {gap:.2f} CAD. "
+            "That gap uses the two simulated accounts only."
+        )
+    picks = (latest or {}).get("recommended") or []
+    if picks:
+        agreed = sum(1 for row in picks if (row.get("top_five_agreement") or 0) == 3)
+        lines.append(f"{agreed} of the {len(picks)} recommended names were in the top five of all three components.")
+    return lines
+
+
+def schedule_payload() -> dict:
+    from . import recommend
+    return {
+        "timezone": "America/Toronto",
+        "close": f"{recommend.CLOSE_HOUR:02d}:00",
+        "early_closes": {day: f"{hour:02d}:{minute:02d}" for day, (hour, minute) in recommend.EARLY_CLOSES.items()},
+        "holidays": sorted(recommend.HOLIDAYS),
+    }
+
+
+def historical_simulation() -> dict | None:
+    path = ROOT / "reports" / "replay" / "consensus" / "daily.csv"
+    if not path.exists():
+        return None
+    with path.open() as handle:
+        rows = list(csv.DictReader(handle))
+    if len(rows) < 2:
+        return None
+    step = max(1, len(rows) // 80)
+    picked = rows[::step]
+    if picked[-1]["date"] != rows[-1]["date"]:
+        picked.append(rows[-1])
+    note = ""
+    bias = ROOT / "reports" / "replay" / "robustness" / "recommendation.json"
+    if bias.exists():
+        note = (json.loads(bias.read_text()).get("survivorship") or {}).get("bias") or ""
+    return {
+        "label": "Historical simulation",
+        "kind": "funded-account backtest",
+        "start": rows[0]["date"],
+        "end": rows[-1]["date"],
+        "cost": "10 bps round trip on entry notional",
+        "survivorship": note,
+        "equity": [{"date": row["date"], "equity": round(float(row["equity"]), 2)} for row in picked],
+    }
+
+
+def live_payload(directory: Path | None = None) -> dict:
+    directory = directory or (ROOT / "recommendations")
+    status = _json(directory / "status.json", {})
+    metadata = _json(directory / "model_metadata.json", {})
+    portfolio = _json(directory / "portfolio.json", {"accounts": {}})
+    performance = _json(directory / "performance.json", {"accounts": {}})
+    history = _json(directory / "recommendation_history.json", [])
+    latest_path = directory / "latest_recommendations.json"
+    latest = _json(latest_path, None) if latest_path.exists() else None
+    transactions = _json(directory / "transactions.json", [])
+    payload = {
+        "mode": "live",
+        "status": status,
+        "metadata": metadata,
+        "portfolio": portfolio,
+        "performance": performance,
+        "history": history,
+        "latest": latest,
+        "transactions": transactions,
+        "risk_bands": [{"below": limit, "level": level, "label": label} for limit, level, label in RISK_BANDS],
+        "risk_note": RISK_NOTE,
+        "schedule": schedule_payload(),
+        "historical": historical_simulation(),
+        "generated": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
+    }
+    payload["briefing"] = briefing(payload)
+    return payload
+
+
+def _write_shell(out_dir: Path, name: str, payload: dict) -> Path:
+    out_dir.mkdir(parents=True, exist_ok=True)
+    assets = out_dir / "assets"
+    assets.mkdir(exist_ok=True)
+    for filename in ("echo.css", "echo.js", "echo_logic.js"):
+        shutil.copy(WEB / filename, assets / filename)
+    shutil.copy(WEB / "favicon.svg", out_dir / "favicon.svg")
+    html = (WEB / "index.html").read_text().replace(
+        "__ECHO_DATA__", json.dumps(payload).replace("</", "<\\/"))
+    path = out_dir / name
+    path.write_text(html)
+    return path
+
+
+def write_echo(out_dir: Path, payload: dict | None = None) -> Path:
+    return _write_shell(out_dir, "index.html", payload if payload is not None else live_payload())
+
+
+def write_preview(out_dir: Path) -> Path:
+    payload = json.loads((WEB / "preview.json").read_text())
+    if not payload.get("synthetic"):
+        raise ValueError("the preview fixture must be marked synthetic")
+    payload["mode"] = "preview"
+    payload["schedule"] = schedule_payload()
+    payload["briefing"] = [
+        "Synthetic preview for layout review. These names, prices and results are not recommendations and are not the live account.",
+    ]
+    return _write_shell(out_dir, "preview.html", payload)
 
 
 def build(settings: dict, paper_summary: dict, out_dir: Path = SITE_DIR) -> Path:
@@ -47,10 +236,9 @@ def build(settings: dict, paper_summary: dict, out_dir: Path = SITE_DIR) -> Path
     }
     out_dir.mkdir(exist_ok=True)
     html = TEMPLATE.replace("__DATA__", json.dumps(payload).replace("</", "<\\/"))
-    path = out_dir / "index.html"
-    path.write_text(html)
+    (out_dir / "lab.html").write_text(html)
     (out_dir / ".nojekyll").write_text("")
-    return path
+    return write_echo(out_dir)
 
 
 TEMPLATE = r"""<!DOCTYPE html>

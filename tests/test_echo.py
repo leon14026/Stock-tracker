@@ -236,7 +236,8 @@ def test_the_site_shows_the_echo_experiment(tmp_path, monkeypatch):
     result = echo.run(ds, s, step_days=100, progress=False)
     (tmp_path / "echo_experiment.json").write_text(json.dumps(result))
     monkeypatch.setattr(site, "REPORTS", tmp_path)
-    html = site.build(s, {}, out_dir=tmp_path / "site").read_text()
+    site.build(s, {}, out_dir=tmp_path / "site")
+    html = (tmp_path / "site" / "lab.html").read_text()
     assert "function renderEcho" in html and "can't tell" in html
     assert '"gbm_rank_peer"' in html and "ECHO experiment" in html
     assert "function echoSeries" in html and "function echoRows" in html and '"curves"' in html
