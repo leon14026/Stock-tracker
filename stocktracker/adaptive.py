@@ -31,7 +31,9 @@ from .features import FEATURES, PEER_FEATURES, TARGET, TARGET_RET
 VERSION = "echo-adaptive-2y"
 WINDOW = 504
 STEP = 63
+HALF_LIFE = 252
 SEED = 0
+EVAL_THROUGH = "2025-11-28"
 MODELS = ("gbm_r", "gbm_rank")
 BLOCK = 4
 N_BOOT = 5000
@@ -87,6 +89,8 @@ def rolling_fold_plan(dates, window: int = WINDOW, step: int = STEP, hold_days: 
             raise AdaptiveError("the embargo does not match the existing rule")
         folds.append({
             "train_start": dates[train_end - window],
+            "expanding_start": dates[0],
+            "expanding_dates": int(train_end),
             "train_before": dates[train_end],
             "last_train": dates[last_train],
             "label_exit": dates[exit_at],
@@ -106,6 +110,47 @@ def _dates_of(frame: pd.DataFrame) -> pd.DatetimeIndex:
 def training_slice(labelled: pd.DataFrame, fold: dict) -> pd.DataFrame:
     dates = labelled.index.get_level_values("Date")
     return labelled[(dates >= fold["train_start"]) & (dates < fold["train_before"])]
+
+
+def expanding_slice(labelled: pd.DataFrame, fold: dict) -> pd.DataFrame:
+    """Every eligible session before the same embargo. Not the saved v1 file."""
+    dates = labelled.index.get_level_values("Date")
+    return labelled[dates < fold["train_before"]]
+
+
+def assert_shared_block(fold: dict) -> None:
+    """Adaptive and the expanding refit share the test block and the embargo."""
+    if fold["label_exit"] != fold["block_start"]:
+        raise AdaptiveError("the embargo does not land on the first test session")
+    if not (pd.Timestamp(fold["last_train"]) < pd.Timestamp(fold["train_before"]) <= pd.Timestamp(fold["block_start"])):
+        raise AdaptiveError("the latest training session is not the shared embargo")
+    if pd.Timestamp(fold["expanding_start"]) > pd.Timestamp(fold["train_start"]):
+        raise AdaptiveError("the expanding history starts after the adaptive window")
+
+
+def assert_expanding(train: pd.DataFrame, fold: dict, holdout=None) -> None:
+    got = _dates_of(train)
+    if len(got) != int(fold["expanding_dates"]):
+        raise AdaptiveError(f"expanding history has {len(got)} sessions, not {fold['expanding_dates']}")
+    if got.min() != pd.Timestamp(fold["expanding_start"]) or got.max() != pd.Timestamp(fold["last_train"]):
+        raise AdaptiveError("expanding history does not end on the shared embargo")
+    if (got >= pd.Timestamp(fold["train_before"])).any() or (got >= pd.Timestamp(fold["block_start"])).any():
+        raise AdaptiveError("expanding history includes the test block")
+    if holdout is not None and (got >= pd.Timestamp(holdout)).any():
+        raise AdaptiveError("training reached the locked holdout")
+
+
+def sample_weights(train: pd.DataFrame, newest, half_life: int = HALF_LIFE) -> np.ndarray:
+    """2 ** (-age / half_life). Age is counted in eligible sessions, and every
+    name on a session shares it. The newest training session has age 0."""
+    ordered = _dates_of(train)
+    newest = pd.Timestamp(newest)
+    if newest != ordered.max():
+        raise AdaptiveError("weights must be measured from the newest training session")
+    pos = {day: i for i, day in enumerate(ordered)}
+    newest_i = pos[newest]
+    age = np.array([newest_i - pos[pd.Timestamp(day)] for day in train.index.get_level_values("Date")], dtype=float)
+    return np.power(2.0, -age / float(half_life))
 
 
 def test_slice(labelled: pd.DataFrame, fold: dict) -> pd.DataFrame:
@@ -177,11 +222,18 @@ def assert_prospective_label(signal, holdout_start) -> None:
         raise AdaptiveError("a prospective training label must be signalled on or after 2026-12-18")
 
 
-def _fit_predict(labelled: pd.DataFrame, fold: dict, model_name: str, seed: int, hold_days: int) -> pd.DataFrame:
+def _fit_predict(labelled: pd.DataFrame, fold: dict, model_name: str, seed: int, hold_days: int,
+                 family: str = "adaptive") -> pd.DataFrame:
     if model_name not in MODELS:
         raise AdaptiveError(f"{model_name} is not an Adaptive training model")
-    train = training_slice(labelled, fold)
-    assert_window(train, fold)
+    if family not in ("adaptive", "expanding", "decay"):
+        raise AdaptiveError(f"unknown fit {family}")
+    assert_shared_block(fold)
+    train = training_slice(labelled, fold) if family == "adaptive" else expanding_slice(labelled, fold)
+    if family == "adaptive":
+        assert_window(train, fold)
+    else:
+        assert_expanding(train, fold)
     test = test_slice(labelled, fold)
     if test.empty:
         raise AdaptiveError("the test block has no labelled rows")
@@ -192,7 +244,8 @@ def _fit_predict(labelled: pd.DataFrame, fold: dict, model_name: str, seed: int,
     if any(name in PEER_FEATURES for name in cols):
         raise AdaptiveError("peer features are not part of this experiment")
     target = TARGET_RET if getattr(estimator, "target", "label") == "return" else TARGET
-    estimator.fit(train[cols], train[target])
+    weights = sample_weights(train, fold["last_train"]) if family == "decay" else None
+    estimator.fit(train[cols], train[target], sample_weight=weights)
     pred = test[[TARGET, TARGET_RET]].copy()
     pred["prob"] = estimator.predict_proba(test[cols])[:, 1]
     return pred
@@ -202,32 +255,38 @@ def _fold_stamp(fold: dict) -> str:
     return pd.Timestamp(fold["block_start"]).strftime("%Y%m%d")
 
 
-def _expected_meta(fold: dict, model_name: str, seed: int) -> dict:
-    return {
+def _expected_meta(fold: dict, model_name: str, seed: int, family: str = "adaptive") -> dict:
+    expanding = family != "adaptive"
+    meta = {
         "model": model_name,
         "seed": int(seed),
         "window": int(fold["window"]),
         "step": int(fold["step"]),
         "hold_days": int(fold["hold_days"]),
-        "train_start": str(pd.Timestamp(fold["train_start"]).date()),
+        "train_start": str(pd.Timestamp(fold["expanding_start" if expanding else "train_start"]).date()),
         "train_before": str(pd.Timestamp(fold["train_before"]).date()),
         "block_start": str(pd.Timestamp(fold["block_start"]).date()),
         "block_end": str(pd.Timestamp(fold["block_end"]).date()),
-        "train_dates": int(fold["window"]),
+        "train_dates": int(fold["expanding_dates"] if expanding else fold["window"]),
         "features": list(FEATURES),
         "peers": False,
         "version": VERSION,
     }
+    if expanding:
+        meta["family"] = family
+        meta["half_life"] = HALF_LIFE if family == "decay" else None
+    return meta
 
 
-def _checkpoint_ok(path: Path, meta_path: Path, fold: dict, model_name: str, seed: int) -> bool:
+def _checkpoint_ok(path: Path, meta_path: Path, fold: dict, model_name: str, seed: int,
+                   family: str = "adaptive") -> bool:
     if not path.exists() or not meta_path.exists() or path.stat().st_size < 50:
         return False
     try:
         stored = json.loads(meta_path.read_text())
     except json.JSONDecodeError:
         return False
-    expected = _expected_meta(fold, model_name, seed)
+    expected = _expected_meta(fold, model_name, seed, family)
     if any(stored.get(key) != value for key, value in expected.items()):
         return False
     frame = _read_scores(path)
@@ -244,12 +303,12 @@ def _read_scores(path: Path) -> pd.DataFrame:
 
 
 def _write_checkpoint(path: Path, meta_path: Path, pred: pd.DataFrame, fold: dict,
-                      model_name: str, seed: int, elapsed: float) -> None:
+                      model_name: str, seed: int, elapsed: float, family: str = "adaptive") -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.parent / (path.name + ".tmp")
     pred.to_csv(temporary, compression="gzip")
     os.replace(temporary, path)
-    meta = _expected_meta(fold, model_name, seed)
+    meta = _expected_meta(fold, model_name, seed, family)
     meta["rows"] = int(len(pred))
     meta["elapsed_seconds"] = round(float(elapsed), 3)
     temporary_meta = meta_path.parent / (meta_path.name + ".tmp")
@@ -258,19 +317,22 @@ def _write_checkpoint(path: Path, meta_path: Path, pred: pd.DataFrame, fold: dic
 
 
 def walk_rolling(labelled: pd.DataFrame, model_name: str, folds: list[dict], directory: Path, *,
-                 seed: int = SEED, hold_days: int = 5, fitter=None) -> tuple[pd.DataFrame, dict]:
+                 seed: int = SEED, hold_days: int = 5, fitter=None,
+                 family: str = "adaptive") -> tuple[pd.DataFrame, dict]:
     """Fit each block, or read it if a matching checkpoint is already there."""
     if not folds:
         raise AdaptiveError("there is no fold to fit")
-    fitter = fitter or _fit_predict
+    if fitter is None:
+        fitter = lambda lab, fold, name, seed, hold: _fit_predict(lab, fold, name, seed, hold, family=family)
     directory = Path(directory)
     parts = []
     fitted = reused = 0
     elapsed = 0.0
+    prefix = model_name if family == "adaptive" else f"{family}-{model_name}"
     for fold in folds:
-        path = directory / f"{model_name}-{_fold_stamp(fold)}.csv.gz"
+        path = directory / f"{prefix}-{_fold_stamp(fold)}.csv.gz"
         meta_path = path.parent / (path.name + ".meta.json")
-        if _checkpoint_ok(path, meta_path, fold, model_name, seed):
+        if _checkpoint_ok(path, meta_path, fold, model_name, seed, family):
             parts.append(_read_scores(path))
             reused += 1
             continue
@@ -280,10 +342,10 @@ def walk_rolling(labelled: pd.DataFrame, model_name: str, folds: list[dict], dir
         dates = _dates_of(pred)
         if dates.min() < pd.Timestamp(fold["block_start"]) or dates.max() > pd.Timestamp(fold["block_end"]):
             raise AdaptiveError("predictions escaped the test block")
-        train_dates = set(_dates_of(training_slice(labelled, fold)))
-        if train_dates.intersection(dates):
+        history = training_slice(labelled, fold) if family == "adaptive" else expanding_slice(labelled, fold)
+        if set(_dates_of(history)).intersection(dates):
             raise AdaptiveError("a training session was scored as a test session")
-        _write_checkpoint(path, meta_path, pred, fold, model_name, seed, spent)
+        _write_checkpoint(path, meta_path, pred, fold, model_name, seed, spent, family)
         parts.append(pred)
         fitted += 1
         elapsed += spent
@@ -402,43 +464,89 @@ def _replay(scores, bars, market, settings, cost: float):
     return study._replay_one(scores, bars, market, settings, cost)
 
 
+def _spans(account: dict) -> pd.DataFrame:
+    signals = account["signals"]
+    kept = signals.loc[signals["status"] == "accepted", ["signal", "entry", "planned_exit"]]
+    return kept.sort_values("signal").reset_index(drop=True)
+
+
+def replay_matched_xiu(scores, bars, market, settings, cost: float):
+    """One fully funded XIU slot. top_n is 1, so the position is the whole account."""
+    hold = settings["styles"]["weekly-swing"].hold_days
+    return replay.replay(
+        matched_xiu_frame(_dates_of(scores)), _with_xiu(bars, market), market,
+        hold_days=hold, top_n=1, cost=cost, capital=100_000.0,
+        holdout_start=settings["holdout_start"])
+
+
+def assert_same_timing(strategy: dict, matched: dict) -> None:
+    left, right = _spans(strategy), _spans(matched)
+    if left.empty or not left.equals(right):
+        raise AdaptiveError("matched XIU does not use the strategy's entry and exit dates")
+
+
+def _evaluation_end(market: pd.DataFrame, last_mark, holdout):
+    """Include every development week through 2025-11-28 when that session exists."""
+    target = pd.Timestamp(EVAL_THROUGH)
+    holdout = None if holdout is None else pd.Timestamp(holdout)
+    end = pd.Timestamp(last_mark)
+    if holdout is None or target < holdout:
+        have = market.index[market.index <= target]
+        if len(have):
+            end = max(end, pd.Timestamp(have.max()))
+    if holdout is not None and end >= holdout:
+        raise AdaptiveError("evaluation reaches the locked holdout")
+    return end
+
+
 def evaluate_frames(adaptive: pd.DataFrame, expanding: pd.DataFrame, reversal_scores: pd.DataFrame,
-                    bars: dict, market: pd.DataFrame, settings: dict) -> dict:
-    """Funded accounts on the dates all three score frames share. No refit."""
+                    bars: dict, market: pd.DataFrame, settings: dict, decay: pd.DataFrame | None = None) -> dict:
+    """Funded accounts on identical evaluation rows. No refit."""
     holdout = settings["holdout_start"]
-    for name, frame in ("adaptive", adaptive), ("expanding", expanding), ("reversal", reversal_scores):
+    learned = [("adaptive", adaptive), ("expanding", expanding)]
+    if decay is not None:
+        learned.append(("decay", decay))
+    for name, frame in learned + [("reversal", reversal_scores)]:
         if (frame.index.get_level_values("Date") >= pd.Timestamp(holdout)).any():
             raise AdaptiveError(f"{name} scores include the locked holdout")
-    common = set(_dates_of(adaptive)) & set(_dates_of(expanding)) & set(_dates_of(reversal_scores))
-    if not common:
-        raise AdaptiveError("the three score files share no evaluation dates")
-    common_index = pd.DatetimeIndex(sorted(common))
-    adaptive = on_dates(adaptive, common_index)
-    expanding = on_dates(expanding, common_index)
-    reversal_scores = on_dates(reversal_scores, common_index)
+    if not adaptive.index.equals(expanding.index):
+        raise AdaptiveError("adaptive and expanding evaluation rows differ")
+    if decay is not None and not decay.index.equals(adaptive.index):
+        raise AdaptiveError("decay evaluation rows differ")
+    missing_dates = set(_dates_of(adaptive)) - set(_dates_of(reversal_scores))
+    if missing_dates:
+        raise AdaptiveError("reversal is missing evaluation dates")
+    reversal_scores = reversal_scores.loc[adaptive.index.intersection(reversal_scores.index)]
     adaptive_account = _replay(adaptive, bars, market, settings, PRIMARY_COST)
     expanding_account = _replay(expanding, bars, market, settings, PRIMARY_COST)
     reversal_account = _replay(reversal_scores, bars, market, settings, PRIMARY_COST)
-    xiu_book = _replay(matched_xiu_frame(common_index), _with_xiu(bars, market), market, settings, PRIMARY_COST)
-    last_mark = max(account["daily"].index.max() for account in
-                    (adaptive_account, expanding_account, reversal_account) if len(account["daily"]))
-    calendar = study.development_weeks(market, common_index.min(), last_mark, holdout)
-    study.assert_calendar_covers_marks(
-        calendar,
-        {"adaptive": adaptive_account, "expanding": expanding_account, "reversal": reversal_account},
-        holdout)
+    xiu_book = replay_matched_xiu(adaptive, bars, market, settings, PRIMARY_COST)
+    assert_same_timing(adaptive_account, xiu_book)
+    if xiu_book["stats"].get("max_exposure", 0) < 0.99:
+        raise AdaptiveError("matched XIU is not fully funded")
+    books = [("adaptive", adaptive_account), ("expanding", expanding_account), ("reversal", reversal_account)]
+    if decay is not None:
+        books.append(("decay", _replay(decay, bars, market, settings, PRIMARY_COST)))
+    books.append(("xiu_matched", xiu_book))
+    last_mark = max(account["daily"].index.max() for _, account in books if len(account["daily"]))
+    end = _evaluation_end(market, last_mark, holdout)
+    calendar = study.development_weeks(market, _dates_of(adaptive).min(), end, holdout)
+    if pd.Timestamp(EVAL_THROUGH) < pd.Timestamp(holdout) and pd.Timestamp(EVAL_THROUGH) in market.index:
+        if pd.Timestamp(calendar.max()) < pd.Timestamp(EVAL_THROUGH):
+            raise AdaptiveError("the week calendar stops before 2025-11-28")
+    study.assert_calendar_covers_marks(calendar, {name: account for name, account in books}, holdout)
     bundles = {}
     week_map = {}
-    for name, account in ("adaptive", adaptive_account), ("expanding", expanding_account), ("reversal", reversal_account):
+    for name, account in books:
         weeks = study.weeks_from_equity(account["daily"], account["stats"]["capital"], calendar)
         study.assert_reconciles(name, account, weeks)
         account["week_returns"] = weeks
         bundles[name] = _account_view(account, weeks)
         week_map[name] = weeks
-    xiu_weeks = study.weeks_from_equity(xiu_book["daily"], xiu_book["stats"]["capital"], calendar)
     held = adaptive_account.get("xiu") or {}
     bundles["adaptive"]["xiu_buy_hold"] = None if not held else _r(held.get("net_return"))
-    bundles["adaptive"]["xiu_matched"] = _r(xiu_book["stats"]["total_return"])
+    bundles["adaptive"]["xiu_matched"] = bundles["xiu_matched"]["total_return"]
+    bundles["xiu_matched"]["fully_funded"] = True
     costs = {}
     for cost in COSTS:
         if cost == PRIMARY_COST:
@@ -452,30 +560,31 @@ def evaluate_frames(adaptive: pd.DataFrame, expanding: pd.DataFrame, reversal_sc
         "promoted": False,
         "real_money": False,
         "model_version": VERSION,
-        "only_experimental_variable": "training window",
+        "comparison": "same blocks, same embargo, same evaluation rows",
         "holdout_opened": False,
         "leaderboard_modified": False,
         "consensus_v1_modified": False,
+        "matched_xiu": "one fully funded slot on the strategy's entry and exit dates",
+        "decay": None if decay is None else {"half_life": HALF_LIFE, "research_only": True, "promoted": False},
         "evaluation_dates": {
-            "common": int(len(common_index)),
-            "first": str(common_index.min().date()),
-            "last": str(common_index.max().date()),
+            "common": int(len(_dates_of(adaptive))),
+            "rows": int(len(adaptive)),
+            "first": str(_dates_of(adaptive).min().date()),
+            "last": str(_dates_of(adaptive).max().date()),
+            "calendar_end": str(pd.Timestamp(calendar.max()).date()) if len(calendar) else None,
         },
         "accounts": bundles,
         "paired": {
             "adaptive_minus_expanding": _paired(week_map["adaptive"], week_map["expanding"], calendar),
             "adaptive_minus_reversal": _paired(week_map["adaptive"], week_map["reversal"], calendar),
-            "adaptive_minus_xiu_matched": _paired(week_map["adaptive"], xiu_weeks, calendar),
+            "adaptive_minus_xiu_matched": _paired(week_map["adaptive"], week_map["xiu_matched"], calendar),
         },
         "rolling_52": {name: _rolling_summary(weeks) for name, weeks in week_map.items()},
         "week_calendar": [str(pd.Timestamp(day).date()) for day in calendar],
     }
-    report["_accounts"] = {
-        "adaptive": adaptive_account,
-        "expanding": expanding_account,
-        "reversal": reversal_account,
-        "xiu_matched": xiu_book,
-    }
+    if decay is not None:
+        report["paired"]["decay_minus_expanding"] = _paired(week_map["decay"], week_map["expanding"], calendar)
+    report["_accounts"] = {name: account for name, account in books}
     return report
 
 
@@ -491,14 +600,17 @@ def _labelled_development(bars, market, settings) -> pd.DataFrame:
     return labelled
 
 
-def _load_expanding(directory: Path) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Read the verified expanding-window scores. Do not rewrite them."""
-    frames = {}
-    for name in MODELS:
-        path = directory / f"{name}-s0.csv.gz"
-        frames[name] = study.validate_prediction_file(path)
-    frames["reversal"] = study.validate_prediction_file(directory / "reversal-s0.csv.gz")
-    return consensus.combine(frames), frames["reversal"]
+def _load_reversal(directory: Path) -> pd.DataFrame:
+    """Reversal does not train. Read the saved scores and do not rewrite them."""
+    return study.validate_prediction_file(Path(directory) / "reversal-s0.csv.gz")
+
+
+def _consensus_from(models_by_name: dict, reversal_scores: pd.DataFrame) -> pd.DataFrame:
+    shared = models_by_name["gbm_r"].index.intersection(models_by_name["gbm_rank"].index)
+    shared = shared.intersection(reversal_scores.index)
+    parts = {name: models_by_name[name].loc[shared] for name in MODELS}
+    parts["reversal"] = reversal_scores.loc[shared]
+    return consensus.combine(parts)
 
 
 def execute(settings, bars, market, *, pred_dir: Path | None = None, out_dir: Path | None = None,
@@ -515,22 +627,34 @@ def execute(settings, bars, market, *, pred_dir: Path | None = None, out_dir: Pa
     started = time.perf_counter()
     labelled = _labelled_development(bars, market, settings)
     folds = rolling_fold_plan(_dates_of(labelled), WINDOW, STEP, recommend.HOLD_DAYS)
+    for fold in folds:
+        assert_shared_block(fold)
+        train = training_slice(labelled, fold)
+        assert_window(train, fold, settings["holdout_start"])
+        history = expanding_slice(labelled, fold)
+        assert_expanding(history, fold, settings["holdout_start"])
+        if _dates_of(train).max() != _dates_of(history).max():
+            raise AdaptiveError("the two fits do not share a latest training session")
+        if fold == folds[0] and len(_dates_of(train)) != WINDOW:
+            raise AdaptiveError("the first adaptive fold is not 504 sessions")
     checkpoint_dir = Path(out_dir) / "checkpoints"
     fitted_models = {}
     progress = {}
-    for name in MODELS:
-        frame, info = walk_rolling(labelled, name, folds, checkpoint_dir, seed=SEED,
-                                   hold_days=recommend.HOLD_DAYS, fitter=fitter)
-        fitted_models[name] = frame
-        progress[name] = info
-        print(f"  {name}: fitted {info['fitted']}, reused {info['reused']}", flush=True)
-    expanding, reversal_scores = _load_expanding(pred_dir)
-    shared = fitted_models["gbm_r"].index.intersection(fitted_models["gbm_rank"].index)
-    shared = shared.intersection(reversal_scores.index)
-    parts = {name: fitted_models[name].loc[shared] for name in MODELS}
-    parts["reversal"] = reversal_scores.loc[shared]
-    adaptive_scores = consensus.combine(parts)
-    report = evaluate_frames(adaptive_scores, expanding, reversal_scores, bars, market, settings)
+    for family in ("adaptive", "expanding", "decay"):
+        fitted_models[family] = {}
+        for name in MODELS:
+            frame, info = walk_rolling(labelled, name, folds, checkpoint_dir, seed=SEED,
+                                       hold_days=recommend.HOLD_DAYS, fitter=fitter, family=family)
+            fitted_models[family][name] = frame
+            progress[f"{family}-{name}"] = info
+            print(f"  {family} {name}: fitted {info['fitted']}, reused {info['reused']}", flush=True)
+    reversal_scores = _load_reversal(pred_dir)
+    adaptive_scores = _consensus_from(fitted_models["adaptive"], reversal_scores)
+    expanding_scores = _consensus_from(fitted_models["expanding"], reversal_scores)
+    decay_scores = _consensus_from(fitted_models["decay"], reversal_scores)
+    if not adaptive_scores.index.equals(expanding_scores.index) or not adaptive_scores.index.equals(decay_scores.index):
+        raise AdaptiveError("the three fits did not score the same rows")
+    report = evaluate_frames(adaptive_scores, expanding_scores, reversal_scores, bars, market, settings, decay_scores)
     report["folds"] = {
         "count": len(folds),
         "window": WINDOW,

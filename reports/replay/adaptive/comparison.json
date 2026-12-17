@@ -3,14 +3,22 @@
   "promoted": false,
   "real_money": false,
   "model_version": "echo-adaptive-2y",
-  "only_experimental_variable": "training window",
+  "comparison": "same blocks, same embargo, same evaluation rows",
   "holdout_opened": false,
   "leaderboard_modified": false,
   "consensus_v1_modified": false,
+  "matched_xiu": "one fully funded slot on the strategy's entry and exit dates",
+  "decay": {
+    "half_life": 252,
+    "research_only": true,
+    "promoted": false
+  },
   "evaluation_dates": {
     "common": 1236,
+    "rows": 57603,
     "first": "2020-12-18",
-    "last": "2025-11-21"
+    "last": "2025-11-21",
+    "calendar_end": "2025-11-28"
   },
   "accounts": {
     "adaptive": {
@@ -36,7 +44,7 @@
       "accepted": 218,
       "rejected": 40,
       "xiu_buy_hold": 1.066147,
-      "xiu_matched": 0.073871,
+      "xiu_matched": 0.393629,
       "cost_stress": {
         "0.001": 2.683784,
         "0.002": 1.963191,
@@ -44,24 +52,24 @@
       }
     },
     "expanding": {
-      "total_return": 2.849795,
-      "cagr": 0.314006,
-      "max_drawdown": -0.257268,
-      "sharpe_daily": 1.337264,
-      "win_rate": 0.541284,
+      "total_return": 2.016402,
+      "cagr": 0.250646,
+      "max_drawdown": -0.270743,
+      "sharpe_daily": 1.116495,
+      "win_rate": 0.545872,
       "filled_baskets": 218,
-      "turnover": 0.840575,
-      "cost_paid": 49468.93325,
+      "turnover": 0.835637,
+      "cost_paid": 38231.51118,
       "annual": {
-        "2020": 0.016073,
-        "2021": 0.504201,
-        "2022": 0.413581,
-        "2023": 0.15113,
-        "2024": 0.162932,
-        "2025": 0.331089
+        "2020": 0.018918,
+        "2021": 0.302581,
+        "2022": 0.238208,
+        "2023": 0.120068,
+        "2024": 0.150445,
+        "2025": 0.424431
       },
-      "first_half": 1.408139,
-      "second_half": 0.59866,
+      "first_half": 0.757238,
+      "second_half": 0.716558,
       "filled": 1090,
       "accepted": 218,
       "rejected": 40
@@ -88,16 +96,63 @@
       "filled": 1090,
       "accepted": 218,
       "rejected": 40
+    },
+    "decay": {
+      "total_return": 2.686321,
+      "cagr": 0.302507,
+      "max_drawdown": -0.191525,
+      "sharpe_daily": 1.309543,
+      "win_rate": 0.582569,
+      "filled_baskets": 218,
+      "turnover": 0.865811,
+      "cost_paid": 44306.123453,
+      "annual": {
+        "2020": 0.015223,
+        "2021": 0.267449,
+        "2022": 0.453924,
+        "2023": 0.300156,
+        "2024": 0.054673,
+        "2025": 0.436965
+      },
+      "first_half": 1.055227,
+      "second_half": 0.793632,
+      "filled": 1090,
+      "accepted": 218,
+      "rejected": 40
+    },
+    "xiu_matched": {
+      "total_return": 0.393629,
+      "cagr": 0.06955,
+      "max_drawdown": -0.145823,
+      "sharpe_daily": 0.648585,
+      "win_rate": 0.573394,
+      "filled_baskets": 218,
+      "turnover": 0.0,
+      "cost_paid": 25530.30771,
+      "annual": {
+        "2020": 0.011297,
+        "2021": 0.145933,
+        "2022": -0.01623,
+        "2023": 0.017718,
+        "2024": 0.070387,
+        "2025": 0.122141
+      },
+      "first_half": 0.118466,
+      "second_half": 0.246018,
+      "filled": 218,
+      "accepted": 218,
+      "rejected": 40,
+      "fully_funded": true
     }
   },
   "paired": {
     "adaptive_minus_expanding": {
       "weeks": 259,
-      "mean_diff": -0.000217,
-      "ci_lo": -0.002313,
-      "ci_hi": 0.001931,
-      "first_half_mean_diff": -0.00112,
-      "second_half_mean_diff": 0.000679,
+      "mean_diff": 0.00073,
+      "ci_lo": -0.001079,
+      "ci_hi": 0.002574,
+      "first_half_mean_diff": 0.001351,
+      "second_half_mean_diff": 0.000115,
       "block_weeks": 4,
       "resamples": 5000,
       "alpha": 0.05,
@@ -119,11 +174,24 @@
     },
     "adaptive_minus_xiu_matched": {
       "weeks": 259,
-      "mean_diff": 0.005155,
-      "ci_lo": 0.002155,
-      "ci_hi": 0.008151,
-      "first_half_mean_diff": 0.006007,
-      "second_half_mean_diff": 0.004311,
+      "mean_diff": 0.004034,
+      "ci_lo": 0.001669,
+      "ci_hi": 0.006638,
+      "first_half_mean_diff": 0.005217,
+      "second_half_mean_diff": 0.00286,
+      "block_weeks": 4,
+      "resamples": 5000,
+      "alpha": 0.05,
+      "seed": 0,
+      "bonferroni": false
+    },
+    "decay_minus_expanding": {
+      "weeks": 259,
+      "mean_diff": 0.000744,
+      "ci_lo": -0.001202,
+      "ci_hi": 0.002532,
+      "first_half_mean_diff": 0.001193,
+      "second_half_mean_diff": 0.000298,
       "block_weeks": 4,
       "resamples": 5000,
       "alpha": 0.05,
@@ -142,9 +210,9 @@
     "expanding": {
       "weeks": 259,
       "windows": 208,
-      "last": 0.281807,
-      "min": -0.015013,
-      "max": 0.689942
+      "last": 0.326393,
+      "min": -0.047786,
+      "max": 0.628579
     },
     "reversal": {
       "weeks": 259,
@@ -152,6 +220,20 @@
       "last": 0.428542,
       "min": -0.054877,
       "max": 0.908954
+    },
+    "decay": {
+      "weeks": 259,
+      "windows": 208,
+      "last": 0.364895,
+      "min": 0.031382,
+      "max": 0.747755
+    },
+    "xiu_matched": {
+      "weeks": 259,
+      "windows": 208,
+      "last": 0.074969,
+      "min": -0.091755,
+      "max": 0.192434
     }
   },
   "week_calendar": [
@@ -422,15 +504,35 @@
     "first_test": "2020-12-18",
     "last_test": "2025-11-21",
     "progress": {
-      "gbm_r": {
+      "adaptive-gbm_r": {
         "fitted": 0,
         "reused": 20,
         "elapsed_seconds": 0.0
       },
-      "gbm_rank": {
+      "adaptive-gbm_rank": {
         "fitted": 0,
         "reused": 20,
         "elapsed_seconds": 0.0
+      },
+      "expanding-gbm_r": {
+        "fitted": 20,
+        "reused": 0,
+        "elapsed_seconds": 9.863
+      },
+      "expanding-gbm_rank": {
+        "fitted": 20,
+        "reused": 0,
+        "elapsed_seconds": 10.036
+      },
+      "decay-gbm_r": {
+        "fitted": 20,
+        "reused": 0,
+        "elapsed_seconds": 12.676
+      },
+      "decay-gbm_rank": {
+        "fitted": 20,
+        "reused": 0,
+        "elapsed_seconds": 11.488
       }
     }
   },
@@ -446,6 +548,6 @@
   },
   "prospective_policy": "Not implemented. The shadow account fits once on the latest 504 labelled frozen development sessions and does not roll forward. A later review can accept post-launch sessions only after their own exit close is in the live cache, only when the signal is on or after 2026-12-18, and never from the locked holdout. Every 63 such sessions the fit would move to the latest 504 sessions of that non-contiguous set. A refit must not rewrite a stored card. The gap between the frozen tail and those new sessions stays empty.",
   "computation": {
-    "elapsed_seconds": 37.327
+    "elapsed_seconds": 92.334
   }
 }

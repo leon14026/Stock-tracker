@@ -104,7 +104,7 @@ class ReturnGBM:
     def __init__(self, kind: str, features: list[str], seed: int = 0):
         self.kind, self.features, self.seed = kind, list(features), seed
 
-    def fit(self, X, y):
+    def fit(self, X, y, sample_weight=None):
         y = pd.Series(np.asarray(y, dtype=float), index=X.index)
         if self.kind == "rank":
             y = y.groupby(level="Date").rank(pct=True)
@@ -114,7 +114,14 @@ class ReturnGBM:
         self.model = HistGradientBoostingRegressor(
             max_iter=200, learning_rate=0.05, max_leaf_nodes=15,
             min_samples_leaf=200, l2_regularization=1.0, random_state=self.seed)
-        self.model.fit(X[self.features], y)
+        # No weight is the original fit. A weight is only the decay comparison.
+        if sample_weight is None:
+            self.model.fit(X[self.features], y)
+        else:
+            weight = np.asarray(sample_weight, dtype=float)
+            if len(weight) != len(y):
+                raise ValueError("sample_weight must match the training rows")
+            self.model.fit(X[self.features], y, sample_weight=weight)
         return self
 
     def predict_proba(self, X):

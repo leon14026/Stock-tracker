@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 import pandas as pd
 import pytest
 
-from stocktracker import adaptive, features, recommend, synthetic
+from stocktracker import adaptive, features, recommend, study, synthetic
 from stocktracker.config import ROOT
 from stocktracker.features import TARGET, TARGET_RET
 
@@ -174,6 +174,87 @@ def test_a_card_is_not_backdated_and_a_second_run_does_not_fill_twice(tmp_path):
     book = json.loads((out / "portfolio.json").read_text())
     assert book["model_version"] == adaptive.VERSION
     assert "consensus" not in book["accounts"]
+
+
+def test_adaptive_and_expanding_share_every_block_and_the_embargo():
+    frame, dates = _labelled(700, tickers=("AAA.TO", "BBB.TO"))
+    folds = adaptive.rolling_fold_plan(dates, adaptive.WINDOW, adaptive.STEP, hold_days=5)
+    saved = __import__("stocktracker.model", fromlist=["fold_plan"]).fold_plan(dates, 500, 63, 5)
+    assert folds[0]["block_start"] != saved[0]["block_start"]
+    for fold in folds:
+        adaptive.assert_shared_block(fold)
+        window = adaptive.training_slice(frame, fold)
+        history = adaptive.expanding_slice(frame, fold)
+        adaptive.assert_window(window, fold)
+        adaptive.assert_expanding(history, fold)
+        assert len(pd.DatetimeIndex(window.index.get_level_values("Date").unique())) == 504
+        assert window.index.get_level_values("Date").max() == history.index.get_level_values("Date").max()
+        assert history.index.get_level_values("Date").min() == dates[0]
+        assert window.index.intersection(adaptive.test_slice(frame, fold).index).empty
+        assert history.index.intersection(adaptive.test_slice(frame, fold).index).empty
+    assert len(pd.DatetimeIndex(adaptive.training_slice(frame, folds[0]).index.get_level_values("Date").unique())) == 504
+
+
+def test_decay_weights_are_one_half_and_a_quarter_at_the_fixed_ages():
+    dates = pd.bdate_range("2016-01-04", periods=505)
+    index = pd.MultiIndex.from_product([dates, ["AAA.TO", "BBB.TO"]], names=["Date", "ticker"])
+    frame = pd.DataFrame({TARGET: 1}, index=index)
+    weights = adaptive.sample_weights(frame, dates[-1], half_life=252)
+    by_date = pd.Series(weights, index=frame.index).groupby(level="Date").first()
+    assert by_date.loc[dates[-1]] == pytest.approx(1.0)
+    assert by_date.loc[dates[-1 - 252]] == pytest.approx(0.5)
+    assert by_date.loc[dates[-1 - 504]] == pytest.approx(0.25)
+    same_day = pd.Series(weights, index=frame.index).xs(dates[10], level="Date")
+    assert same_day.nunique() == 1
+
+
+def test_a_mismatched_checkpoint_is_refit(tmp_path):
+    frame, dates = _labelled(40)
+    folds = adaptive.rolling_fold_plan(dates, window=10, step=8, hold_days=5)
+
+    def fitter(labelled, fold, model_name, seed, hold_days):
+        pred = adaptive.test_slice(labelled, fold)[[TARGET, TARGET_RET]].copy()
+        pred["prob"] = 0.3
+        return pred
+
+    adaptive.walk_rolling(frame, "gbm_r", folds[:1], tmp_path, fitter=fitter, hold_days=5)
+    meta_path = next(tmp_path.glob("*.meta.json"))
+    stored = json.loads(meta_path.read_text())
+    stored["train_before"] = "1999-01-01"
+    meta_path.write_text(json.dumps(stored))
+    _out, info = adaptive.walk_rolling(frame, "gbm_r", folds[:1], tmp_path, fitter=fitter, hold_days=5)
+    assert info["fitted"] == 1 and info["reused"] == 0
+
+
+def test_matched_xiu_is_fully_funded_and_keeps_the_strategy_dates():
+    dates = pd.bdate_range("2024-01-05", periods=6)
+    signal = dates[0]
+    entry = dates[1]
+    exit_ = dates[5]
+    assert entry == pd.Timestamp("2024-01-08")
+    assert exit_ == pd.Timestamp("2024-01-12")
+    market = pd.DataFrame({"Open": 100.0, "Close": 100.0}, index=dates)
+    market.loc[exit_, "Close"] = 110.0
+    names = ["AAA.TO", "BBB.TO", "CCC.TO", "DDD.TO", "EEE.TO"]
+    bars = {ticker: market.copy() for ticker in names}
+    bars["XIU.TO"] = market.copy()
+    index = pd.MultiIndex.from_product([dates, names], names=["Date", "ticker"])
+    scores = pd.DataFrame({TARGET: 1.0, TARGET_RET: 0.01, "prob": 0.5}, index=index)
+    holdout = dates[-1] + pd.Timedelta(days=30)
+    settings = {"holdout_start": holdout, "cost": 0.0,
+                "styles": {"weekly-swing": type("S", (), {"hold_days": 5, "top_n": 5})()}}
+    free = adaptive.replay_matched_xiu(scores, bars, market, settings, cost=0.0)
+    strategy = adaptive._replay(scores, bars, market, settings, 0.0)
+    adaptive.assert_same_timing(strategy, free)
+    assert free["stats"]["total_return"] == pytest.approx(0.10)
+    assert free["stats"]["max_exposure"] == pytest.approx(1.0)
+    costly = adaptive.replay_matched_xiu(scores, bars, market, settings, cost=0.001)
+    assert costly["stats"]["total_return"] == pytest.approx(1.10 / 1.001 - 1)
+    adaptive.assert_same_timing(strategy, costly)
+    weeks = study.weeks_from_equity(
+        free["daily"], free["stats"]["capital"],
+        study.development_weeks(market, dates[0], free["daily"].index.max(), holdout))
+    study.assert_reconciles("xiu", free, weeks)
 
 
 def test_peer_features_and_other_seeds_are_not_the_adaptive_fit():
