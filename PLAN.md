@@ -532,6 +532,49 @@ longer pairwise span labelled as longer. All of them are reported, including
 the ones that do worse. No rule in this file picks a winner or replaces
 consensus v1.
 
+### Result, written after the run
+
+Measured on 2026-12-17. The rules above were not changed after these numbers.
+The file is `reports/replay/adaptive/comparison.json`. Shared dates only:
+1,236 sessions, 259 weeks, 2020-12-18 through 2025-11-21. Twenty folds.
+`promoted` is false. The holdout was not opened.
+
+On that span the funded Adaptive account returned +268.4% (30.2% annualized),
+against +285.0% (31.4%) for the expanding consensus and +194.5% (24.5%) for
+reversal. Maximum drawdown was -25.0%, -25.7% and -19.6%. Daily Sharpe was
+1.32, 1.34 and 1.10. Filled-basket win rate was 57.3%, 54.1% and 54.1%.
+Turnover, the share of names replaced, was 0.86, 0.84 and 0.91. Round-trip
+costs charged on the entry notional summed to 45,740 CAD, 49,469 CAD and
+36,127 CAD on the growing 100,000 CAD accounts. At 20 and 30 basis points
+Adaptive's total return was +196.3% and +138.4%.
+
+Calendar-year returns for Adaptive, then the expanding consensus: 2020 +1.9%
+and +1.6% (a stub from 18 December), 2021 +42.2% and +50.4%, 2022 +25.2% and
++41.4%, 2023 +26.2% and +15.1%, 2024 +22.5% and +16.3%, 2025 +31.3% and
++33.1%. Compounded, Adaptive was behind in the first half of the weeks
+(+109.5% against +140.8%) and ahead in the second (+75.9% against +59.9%).
+
+The paired weekly difference, Adaptive minus expanding, averaged -0.022% a
+week. The 95% moving-block interval, 4-week blocks, 5,000 resamples, seed 0,
+runs from -0.231% to +0.193% and includes zero. The first-half mean difference
+was -0.112% a week and the second-half mean was +0.068% a week. Against
+reversal the mean was +0.087% a week and that interval also includes zero.
+Against matched XIU the mean was +0.516% a week and the interval is above
+zero. Adaptive's own buy-and-hold XIU, one round trip from the first fill to
+the last exit, returned +106.6%. Matched XIU returned +7.4% because it is in
+cash between baskets. Rolling 52-week compounded returns for Adaptive ended
+at +22.0%, with a worst window of +3.5% and a best of +64.8%. These intervals
+are not Bonferroni-adjusted and they are not a pass/fail rule.
+
+The first end-to-end pass took 51 seconds. The 40 model fits inside it took
+12.4 seconds. A second pass reused every checkpoint. One frozen shadow fit,
+the only fit the weekday job runs, is one of those folds.
+
+What this does not show: a reliable gain over the expanding window. The later
+years are mixed, not a clean improvement. The frozen universe still has no
+delisted names. The prospective account is the single frozen 2Y fit, not
+these rolling historical fits, and it has not traded yet.
+
 ## Rest of the tracker
 
 - Weekly paper picks start after each Friday close. Watch the first few.
