@@ -11,5 +11,5 @@
   "training_gap": null,
   "prospective_policy": "Not implemented. The shadow account fits once on the latest 504 labelled frozen development sessions and does not roll forward. A later review can accept post-launch sessions only after their own exit close is in the live cache, only when the signal is on or after 2026-12-18, and never from the locked holdout. Every 63 such sessions the fit would move to the latest 504 sessions of that non-contiguous set. A refit must not rewrite a stored card. The gap between the frozen tail and those new sessions stays empty.",
   "separate_from": "echo-consensus-v1",
-  "as_of": "2026-12-17T17:08:37.602890-05:00"
+  "as_of": "2026-12-17T20:48:35.910788-05:00"
 }
