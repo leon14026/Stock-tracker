@@ -8,8 +8,17 @@
   "refit_every_sessions": 63,
   "retraining": "not implemented",
   "contiguous_with_live_tape": false,
-  "training_gap": null,
+  "training_gap": {
+    "frozen_window_end": "2025-11-21",
+    "holdout_start": "2025-12-01",
+    "first_mature_prospective": null,
+    "contiguous": false,
+    "locked_period_used": false,
+    "retraining": "not implemented",
+    "policy": "Not implemented. The shadow account fits once on the latest 504 labelled frozen development sessions and does not roll forward. A later review can accept post-launch sessions only after their own exit close is in the live cache, only when the signal is on or after 2026-12-18, and never from the locked holdout. Every 63 such sessions the fit would move to the latest 504 sessions of that non-contiguous set. A refit must not rewrite a stored card. The gap between the frozen tail and those new sessions stays empty.",
+    "reason": "The fit uses the latest 504 labelled frozen development sessions. Everything from the locked holdout until a post-launch label has matured is absent. Those sessions are not filled in."
+  },
   "prospective_policy": "Not implemented. The shadow account fits once on the latest 504 labelled frozen development sessions and does not roll forward. A later review can accept post-launch sessions only after their own exit close is in the live cache, only when the signal is on or after 2026-12-18, and never from the locked holdout. Every 63 such sessions the fit would move to the latest 504 sessions of that non-contiguous set. A refit must not rewrite a stored card. The gap between the frozen tail and those new sessions stays empty.",
   "separate_from": "echo-consensus-v1",
-  "as_of": "2026-12-17T20:48:35.910788-05:00"
+  "as_of": "2026-12-18T20:31:40.420323-05:00"
 }

@@ -3,9 +3,9 @@
   "experimental": true,
   "promoted": false,
   "real_money": false,
-  "status": "waiting",
+  "status": "published",
   "signal": "2026-12-18",
-  "reason": "the 2026-12-18 close has not happened",
-  "as_of": "2026-12-17T20:48:35.910788-05:00",
+  "reason": "",
+  "as_of": "2026-12-18T20:31:40.420323-05:00",
   "separate_from": "echo-consensus-v1"
 }
