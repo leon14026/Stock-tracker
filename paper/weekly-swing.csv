@@ -94,3 +94,8 @@ signal_date,model,ticker,prob,hold_days,entry_date,entry_open,exit_date,exit_clo
 2026-12-18,hn,GIB-A.TO,0.5841,5,,,,,
 2026-12-18,hn,IFC.TO,0.5814,5,,,,,
 2026-12-18,hn,ENB.TO,0.5805,5,,,,,
+2026-12-18,hn_sun,NA.TO,0.5953,5,,,,,
+2026-12-18,hn_sun,QSR.TO,0.5844,5,,,,,
+2026-12-18,hn_sun,GIB-A.TO,0.5833,5,,,,,
+2026-12-18,hn_sun,SU.TO,0.5809,5,,,,,
+2026-12-18,hn_sun,IFC.TO,0.5808,5,,,,,

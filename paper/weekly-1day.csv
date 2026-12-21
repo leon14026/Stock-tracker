@@ -94,3 +94,8 @@ signal_date,model,ticker,prob,hold_days,entry_date,entry_open,exit_date,exit_clo
 2026-12-18,hn,QSR.TO,0.5263,1,,,,,
 2026-12-18,hn,CSU.TO,0.523,1,,,,,
 2026-12-18,hn,ENB.TO,0.5212,1,,,,,
+2026-12-18,hn_sun,NA.TO,0.5326,1,,,,,
+2026-12-18,hn_sun,GIB-A.TO,0.5277,1,,,,,
+2026-12-18,hn_sun,QSR.TO,0.5274,1,,,,,
+2026-12-18,hn_sun,CSU.TO,0.5261,1,,,,,
+2026-12-18,hn_sun,ENB.TO,0.5221,1,,,,,

@@ -5,7 +5,7 @@
   "real_money": false,
   "status": "published",
   "signal": "2026-12-18",
-  "reason": "",
-  "as_of": "2026-12-18T20:31:40.420323-05:00",
+  "reason": "already recorded",
+  "as_of": "2026-12-20T21:41:33.480141-05:00",
   "separate_from": "echo-consensus-v1"
 }
