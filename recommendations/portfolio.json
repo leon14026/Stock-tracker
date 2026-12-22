@@ -4,70 +4,344 @@
   "accounts": {
     "consensus": {
       "capital": 100000.0,
-      "cash": 100000.0,
-      "positions": [],
-      "equity": 100000.0,
+      "cash": 0.0,
+      "positions": [
+        {
+          "ticker": "WPM.TO",
+          "signal": "2026-12-18",
+          "entry": "2026-12-21",
+          "exit": "2026-12-29",
+          "entry_px": 190.8300018310547,
+          "shares": 104.70062248235295,
+          "notional": 19980.01998001998,
+          "cost": 19.980019980019982
+        },
+        {
+          "ticker": "AEM.TO",
+          "signal": "2026-12-18",
+          "entry": "2026-12-21",
+          "exit": "2026-12-29",
+          "entry_px": 240.02999877929688,
+          "shares": 83.23967871362295,
+          "notional": 19980.01998001998,
+          "cost": 19.980019980019982
+        },
+        {
+          "ticker": "FNV.TO",
+          "signal": "2026-12-18",
+          "entry": "2026-12-21",
+          "exit": "2026-12-29",
+          "entry_px": 359.8999938964844,
+          "shares": 55.51547740722302,
+          "notional": 19980.01998001998,
+          "cost": 19.980019980019982
+        },
+        {
+          "ticker": "RY.TO",
+          "signal": "2026-12-18",
+          "entry": "2026-12-21",
+          "exit": "2026-12-29",
+          "entry_px": 258.5799865722656,
+          "shares": 77.2682381373554,
+          "notional": 19980.01998001998,
+          "cost": 19.980019980019982
+        },
+        {
+          "ticker": "TFII.TO",
+          "signal": "2026-12-18",
+          "entry": "2026-12-21",
+          "exit": "2026-12-29",
+          "entry_px": 133.52000427246094,
+          "shares": 149.64064814773934,
+          "notional": 19980.01998001998,
+          "cost": 19.980019980019982
+        }
+      ],
+      "equity": 100345.69339226744,
       "drawdown": 0.0,
-      "equity_curve": [],
-      "entries_applied": [],
+      "equity_curve": [
+        {
+          "date": "2026-12-21",
+          "equity": 100345.69339226744,
+          "drawdown": 0.0
+        }
+      ],
+      "entries_applied": [
+        "2026-12-18"
+      ],
       "bought": false,
       "role": "ECHO consensus"
     },
     "gbm_r": {
       "capital": 100000.0,
-      "cash": 100000.0,
-      "positions": [],
-      "equity": 100000.0,
-      "drawdown": 0.0,
-      "equity_curve": [],
-      "entries_applied": [],
+      "cash": 0.0,
+      "positions": [
+        {
+          "ticker": "BMO.TO",
+          "signal": "2026-12-18",
+          "entry": "2026-12-21",
+          "exit": "2026-12-29",
+          "entry_px": 211.36000061035156,
+          "shares": 94.53075284974919,
+          "notional": 19980.01998001998,
+          "cost": 19.980019980019982
+        },
+        {
+          "ticker": "WPM.TO",
+          "signal": "2026-12-18",
+          "entry": "2026-12-21",
+          "exit": "2026-12-29",
+          "entry_px": 190.8300018310547,
+          "shares": 104.70062248235295,
+          "notional": 19980.01998001998,
+          "cost": 19.980019980019982
+        },
+        {
+          "ticker": "CNQ.TO",
+          "signal": "2026-12-18",
+          "entry": "2026-12-21",
+          "exit": "2026-12-29",
+          "entry_px": 64.80000305175781,
+          "shares": 308.3336271459942,
+          "notional": 19980.01998001998,
+          "cost": 19.980019980019982
+        },
+        {
+          "ticker": "CSU.TO",
+          "signal": "2026-12-18",
+          "entry": "2026-12-21",
+          "exit": "2026-12-29",
+          "entry_px": 2889.699951171875,
+          "shares": 6.914219579066463,
+          "notional": 19980.01998001998,
+          "cost": 19.980019980019982
+        },
+        {
+          "ticker": "FM.TO",
+          "signal": "2026-12-18",
+          "entry": "2026-12-21",
+          "exit": "2026-12-29",
+          "entry_px": 28.139999389648438,
+          "shares": 710.0220473839036,
+          "notional": 19980.01998001998,
+          "cost": 19.980019980019982
+        }
+      ],
+      "equity": 99133.79777623448,
+      "drawdown": -0.00866202223765522,
+      "equity_curve": [
+        {
+          "date": "2026-12-21",
+          "equity": 99133.79777623448,
+          "drawdown": -0.00866202223765522
+        }
+      ],
+      "entries_applied": [
+        "2026-12-18"
+      ],
       "bought": false,
       "role": "ECHO-R"
     },
     "gbm_rank": {
       "capital": 100000.0,
-      "cash": 100000.0,
-      "positions": [],
-      "equity": 100000.0,
+      "cash": 0.0,
+      "positions": [
+        {
+          "ticker": "T.TO",
+          "signal": "2026-12-18",
+          "entry": "2026-12-21",
+          "exit": "2026-12-29",
+          "entry_px": 14.039999961853027,
+          "shares": 1423.0783500218029,
+          "notional": 19980.01998001998,
+          "cost": 19.980019980019982
+        },
+        {
+          "ticker": "WPM.TO",
+          "signal": "2026-12-18",
+          "entry": "2026-12-21",
+          "exit": "2026-12-29",
+          "entry_px": 190.8300018310547,
+          "shares": 104.70062248235295,
+          "notional": 19980.01998001998,
+          "cost": 19.980019980019982
+        },
+        {
+          "ticker": "CNQ.TO",
+          "signal": "2026-12-18",
+          "entry": "2026-12-21",
+          "exit": "2026-12-29",
+          "entry_px": 64.80000305175781,
+          "shares": 308.3336271459942,
+          "notional": 19980.01998001998,
+          "cost": 19.980019980019982
+        },
+        {
+          "ticker": "MG.TO",
+          "signal": "2026-12-18",
+          "entry": "2026-12-21",
+          "exit": "2026-12-29",
+          "entry_px": 86.16000366210938,
+          "shares": 231.89437245586612,
+          "notional": 19980.01998001998,
+          "cost": 19.980019980019982
+        },
+        {
+          "ticker": "RY.TO",
+          "signal": "2026-12-18",
+          "entry": "2026-12-21",
+          "exit": "2026-12-29",
+          "entry_px": 258.5799865722656,
+          "shares": 77.2682381373554,
+          "notional": 19980.01998001998,
+          "cost": 19.980019980019982
+        }
+      ],
+      "equity": 100305.73155489402,
       "drawdown": 0.0,
-      "equity_curve": [],
-      "entries_applied": [],
+      "equity_curve": [
+        {
+          "date": "2026-12-21",
+          "equity": 100305.73155489402,
+          "drawdown": 0.0
+        }
+      ],
+      "entries_applied": [
+        "2026-12-18"
+      ],
       "bought": false,
       "role": "ECHO-Rank"
     },
     "reversal": {
       "capital": 100000.0,
-      "cash": 100000.0,
-      "positions": [],
-      "equity": 100000.0,
+      "cash": 0.0,
+      "positions": [
+        {
+          "ticker": "WPM.TO",
+          "signal": "2026-12-18",
+          "entry": "2026-12-21",
+          "exit": "2026-12-29",
+          "entry_px": 190.8300018310547,
+          "shares": 104.70062248235295,
+          "notional": 19980.01998001998,
+          "cost": 19.980019980019982
+        },
+        {
+          "ticker": "FNV.TO",
+          "signal": "2026-12-18",
+          "entry": "2026-12-21",
+          "exit": "2026-12-29",
+          "entry_px": 359.8999938964844,
+          "shares": 55.51547740722302,
+          "notional": 19980.01998001998,
+          "cost": 19.980019980019982
+        },
+        {
+          "ticker": "AEM.TO",
+          "signal": "2026-12-18",
+          "entry": "2026-12-21",
+          "exit": "2026-12-29",
+          "entry_px": 240.02999877929688,
+          "shares": 83.23967871362295,
+          "notional": 19980.01998001998,
+          "cost": 19.980019980019982
+        },
+        {
+          "ticker": "K.TO",
+          "signal": "2026-12-18",
+          "entry": "2026-12-21",
+          "exit": "2026-12-29",
+          "entry_px": 26.520000457763672,
+          "shares": 753.3944055483934,
+          "notional": 19980.01998001998,
+          "cost": 19.980019980019982
+        },
+        {
+          "ticker": "SHOP.TO",
+          "signal": "2026-12-18",
+          "entry": "2026-12-21",
+          "exit": "2026-12-29",
+          "entry_px": 241.94000244140625,
+          "shares": 82.58254020997954,
+          "notional": 19980.01998001998,
+          "cost": 19.980019980019982
+        }
+      ],
+      "equity": 101052.43052966891,
       "drawdown": 0.0,
-      "equity_curve": [],
-      "entries_applied": [],
+      "equity_curve": [
+        {
+          "date": "2026-12-21",
+          "equity": 101052.43052966891,
+          "drawdown": 0.0
+        }
+      ],
+      "entries_applied": [
+        "2026-12-18"
+      ],
       "bought": false,
       "role": "reversal"
     },
     "XIU": {
       "capital": 100000.0,
-      "cash": 100000.0,
-      "positions": [],
-      "equity": 100000.0,
+      "cash": -1.4551915228366852e-11,
+      "positions": [
+        {
+          "ticker": "XIU.TO",
+          "signal": "2026-12-18",
+          "entry": "2026-12-21",
+          "exit": null,
+          "entry_px": 52.04999923706055,
+          "shares": 1919.3103047918821,
+          "notional": 99900.09990009991,
+          "cost": 99.90009990009992
+        }
+      ],
+      "equity": 100264.77354382652,
       "drawdown": 0.0,
-      "equity_curve": [],
-      "entries_applied": [],
-      "bought": false,
+      "equity_curve": [
+        {
+          "date": "2026-12-21",
+          "equity": 100264.77354382652,
+          "drawdown": 0.0
+        }
+      ],
+      "entries_applied": [
+        "2026-12-18"
+      ],
+      "bought": true,
       "role": "XIU buy and hold"
     },
     "XIU_matched": {
       "role": "XIU matched timing",
       "capital": 100000.0,
-      "cash": 100000.0,
-      "positions": [],
-      "equity": 100000.0,
+      "cash": -1.4551915228366852e-11,
+      "positions": [
+        {
+          "ticker": "XIU.TO",
+          "signal": "2026-12-18",
+          "entry": "2026-12-21",
+          "exit": "2026-12-29",
+          "entry_px": 52.04999923706055,
+          "shares": 1919.3103047918821,
+          "notional": 99900.09990009991,
+          "cost": 99.90009990009992
+        }
+      ],
+      "equity": 100264.77354382652,
       "drawdown": 0.0,
-      "equity_curve": [],
-      "entries_applied": [],
+      "equity_curve": [
+        {
+          "date": "2026-12-21",
+          "equity": 100264.77354382652,
+          "drawdown": 0.0
+        }
+      ],
+      "entries_applied": [
+        "2026-12-18"
+      ],
       "bought": false
     }
   },
-  "settled_through": null
+  "settled_through": "2026-12-21"
 }

@@ -7,36 +7,133 @@
     "adaptive": {
       "role": "ECHO Adaptive 2Y",
       "capital": 100000.0,
-      "cash": 100000.0,
-      "positions": [],
-      "equity": 100000.0,
-      "drawdown": 0.0,
-      "equity_curve": [],
-      "entries_applied": [],
+      "cash": 0.0,
+      "positions": [
+        {
+          "ticker": "CCO.TO",
+          "signal": "2026-12-18",
+          "entry": "2026-12-21",
+          "exit": "2026-12-29",
+          "entry_px": 98.88999938964844,
+          "shares": 202.04287696771328,
+          "notional": 19980.01998001998,
+          "cost": 19.980019980019982
+        },
+        {
+          "ticker": "TECK-B.TO",
+          "signal": "2026-12-18",
+          "entry": "2026-12-21",
+          "exit": "2026-12-29",
+          "entry_px": 72.0,
+          "shares": 277.5002775002775,
+          "notional": 19980.01998001998,
+          "cost": 19.980019980019982
+        },
+        {
+          "ticker": "TFII.TO",
+          "signal": "2026-12-18",
+          "entry": "2026-12-21",
+          "exit": "2026-12-29",
+          "entry_px": 133.52000427246094,
+          "shares": 149.64064814773934,
+          "notional": 19980.01998001998,
+          "cost": 19.980019980019982
+        },
+        {
+          "ticker": "RY.TO",
+          "signal": "2026-12-18",
+          "entry": "2026-12-21",
+          "exit": "2026-12-29",
+          "entry_px": 258.5799865722656,
+          "shares": 77.2682381373554,
+          "notional": 19980.01998001998,
+          "cost": 19.980019980019982
+        },
+        {
+          "ticker": "BN.TO",
+          "signal": "2026-12-18",
+          "entry": "2026-12-21",
+          "exit": "2026-12-29",
+          "entry_px": 59.619998931884766,
+          "shares": 335.1227832601431,
+          "notional": 19980.01998001998,
+          "cost": 19.980019980019982
+        }
+      ],
+      "equity": 99631.93321089278,
+      "drawdown": -0.0036806678910722423,
+      "equity_curve": [
+        {
+          "date": "2026-12-21",
+          "equity": 99631.93321089278,
+          "drawdown": -0.0036806678910722423
+        }
+      ],
+      "entries_applied": [
+        "2026-12-18"
+      ],
       "bought": false
     },
     "XIU": {
       "role": "XIU buy and hold",
       "capital": 100000.0,
-      "cash": 100000.0,
-      "positions": [],
-      "equity": 100000.0,
+      "cash": -1.4551915228366852e-11,
+      "positions": [
+        {
+          "ticker": "XIU.TO",
+          "signal": "2026-12-18",
+          "entry": "2026-12-21",
+          "exit": null,
+          "entry_px": 52.04999923706055,
+          "shares": 1919.3103047918821,
+          "notional": 99900.09990009991,
+          "cost": 99.90009990009992
+        }
+      ],
+      "equity": 100264.77354382652,
       "drawdown": 0.0,
-      "equity_curve": [],
-      "entries_applied": [],
-      "bought": false
+      "equity_curve": [
+        {
+          "date": "2026-12-21",
+          "equity": 100264.77354382652,
+          "drawdown": 0.0
+        }
+      ],
+      "entries_applied": [
+        "2026-12-18"
+      ],
+      "bought": true
     },
     "XIU_matched": {
       "role": "XIU matched timing",
       "capital": 100000.0,
-      "cash": 100000.0,
-      "positions": [],
-      "equity": 100000.0,
+      "cash": -1.4551915228366852e-11,
+      "positions": [
+        {
+          "ticker": "XIU.TO",
+          "signal": "2026-12-18",
+          "entry": "2026-12-21",
+          "exit": "2026-12-29",
+          "entry_px": 52.04999923706055,
+          "shares": 1919.3103047918821,
+          "notional": 99900.09990009991,
+          "cost": 99.90009990009992
+        }
+      ],
+      "equity": 100264.77354382652,
       "drawdown": 0.0,
-      "equity_curve": [],
-      "entries_applied": [],
+      "equity_curve": [
+        {
+          "date": "2026-12-21",
+          "equity": 100264.77354382652,
+          "drawdown": 0.0
+        }
+      ],
+      "entries_applied": [
+        "2026-12-18"
+      ],
       "bought": false
     }
   },
-  "settled_through": null
+  "settled_through": "2026-12-21"
 }

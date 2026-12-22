@@ -1,1 +1,66 @@
-[]
+[
+  {
+    "account": "adaptive",
+    "kind": "filled",
+    "signal": "2026-12-18",
+    "entry": "2026-12-21",
+    "filled": [
+      "CCO.TO",
+      "TECK-B.TO",
+      "TFII.TO",
+      "RY.TO",
+      "BN.TO"
+    ],
+    "unfilled": [],
+    "id": "79dec8835700960a"
+  },
+  {
+    "account": "XIU_matched",
+    "kind": "filled",
+    "signal": "2026-12-18",
+    "entry": "2026-12-21",
+    "filled": [
+      "XIU.TO"
+    ],
+    "unfilled": [],
+    "id": "7adbb1295a971dc8"
+  },
+  {
+    "account": "XIU",
+    "kind": "filled",
+    "signal": "2026-12-18",
+    "entry": "2026-12-21",
+    "filled": [
+      "XIU.TO"
+    ],
+    "unfilled": [],
+    "id": "676ce88502df713d"
+  },
+  {
+    "account": "adaptive",
+    "kind": "mark",
+    "signal": "2026-12-21",
+    "date": "2026-12-21",
+    "equity": 99631.93321089278,
+    "cash": 0.0,
+    "id": "613cfde47d0b1a27"
+  },
+  {
+    "account": "XIU",
+    "kind": "mark",
+    "signal": "2026-12-21",
+    "date": "2026-12-21",
+    "equity": 100264.77354382652,
+    "cash": -1.4551915228366852e-11,
+    "id": "912ba4c4272d59b1"
+  },
+  {
+    "account": "XIU_matched",
+    "kind": "mark",
+    "signal": "2026-12-21",
+    "date": "2026-12-21",
+    "equity": 100264.77354382652,
+    "cash": -1.4551915228366852e-11,
+    "id": "5ad69439b636cc32"
+  }
+]
