@@ -134,5 +134,59 @@
     "equity": 100264.77354382652,
     "cash": -1.4551915228366852e-11,
     "id": "5ad69439b636cc32"
+  },
+  {
+    "account": "consensus",
+    "kind": "mark",
+    "signal": "2026-12-22",
+    "date": "2026-12-22",
+    "equity": 100143.58286205675,
+    "cash": 0.0,
+    "id": "b47aa7abb60f5c4b"
+  },
+  {
+    "account": "gbm_r",
+    "kind": "mark",
+    "signal": "2026-12-22",
+    "date": "2026-12-22",
+    "equity": 99045.4255479718,
+    "cash": 0.0,
+    "id": "dc3ed988e4ed4b90"
+  },
+  {
+    "account": "gbm_rank",
+    "kind": "mark",
+    "signal": "2026-12-22",
+    "date": "2026-12-22",
+    "equity": 100814.05736936194,
+    "cash": 0.0,
+    "id": "0a30c922dac88c96"
+  },
+  {
+    "account": "reversal",
+    "kind": "mark",
+    "signal": "2026-12-22",
+    "date": "2026-12-22",
+    "equity": 100841.64648796662,
+    "cash": 0.0,
+    "id": "82b7123489c12abd"
+  },
+  {
+    "account": "XIU",
+    "kind": "mark",
+    "signal": "2026-12-22",
+    "date": "2026-12-22",
+    "equity": 100495.08873035698,
+    "cash": -1.4551915228366852e-11,
+    "id": "1257a58909e7084a"
+  },
+  {
+    "account": "XIU_matched",
+    "kind": "mark",
+    "signal": "2026-12-22",
+    "date": "2026-12-22",
+    "equity": 100495.08873035698,
+    "cash": -1.4551915228366852e-11,
+    "id": "e9d7853731333d23"
   }
 ]
