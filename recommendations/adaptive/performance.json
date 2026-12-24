@@ -8,8 +8,8 @@
       "role": "ECHO Adaptive 2Y",
       "capital": 100000.0,
       "cash": 0.0,
-      "equity": 98209.56763898111,
-      "drawdown": -0.0179043236101889,
+      "equity": 99752.60992842425,
+      "drawdown": -0.002473900715757482,
       "open_positions": 5,
       "equity_curve": [
         {
@@ -21,6 +21,11 @@
           "date": "2026-12-22",
           "equity": 98209.56763898111,
           "drawdown": -0.0179043236101889
+        },
+        {
+          "date": "2026-12-23",
+          "equity": 99752.60992842425,
+          "drawdown": -0.002473900715757482
         }
       ]
     },
@@ -28,7 +33,7 @@
       "role": "XIU buy and hold",
       "capital": 100000.0,
       "cash": -1.4551915228366852e-11,
-      "equity": 100495.08873035698,
+      "equity": 101531.51805212566,
       "drawdown": 0.0,
       "open_positions": 1,
       "equity_curve": [
@@ -40,6 +45,11 @@
         {
           "date": "2026-12-22",
           "equity": 100495.08873035698,
+          "drawdown": 0.0
+        },
+        {
+          "date": "2026-12-23",
+          "equity": 101531.51805212566,
           "drawdown": 0.0
         }
       ]
@@ -48,7 +58,7 @@
       "role": "XIU matched timing",
       "capital": 100000.0,
       "cash": -1.4551915228366852e-11,
-      "equity": 100495.08873035698,
+      "equity": 101531.51805212566,
       "drawdown": 0.0,
       "open_positions": 1,
       "equity_curve": [
@@ -60,6 +70,11 @@
         {
           "date": "2026-12-22",
           "equity": 100495.08873035698,
+          "drawdown": 0.0
+        },
+        {
+          "date": "2026-12-23",
+          "equity": 101531.51805212566,
           "drawdown": 0.0
         }
       ]
