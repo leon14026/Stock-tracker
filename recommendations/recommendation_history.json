@@ -1089,5 +1089,1096 @@
       "consensus_percentile": "average of three percentile ranks, not a probability"
     },
     "sha256": "97bb13ef04f4a32cd292a0d6143e7d316f956d4d2bf0d2d40cef356942d40f04"
+  },
+  {
+    "model_version": "echo-consensus-v1",
+    "experimental": true,
+    "promoted": false,
+    "real_money": false,
+    "synthetic": false,
+    "signal_date": "2026-12-24",
+    "recorded_at": "2026-12-24T21:49:54.972435-05:00",
+    "entry_date": "2026-12-29",
+    "exit_date": "2027-01-05",
+    "entry_session": "open",
+    "exit_session": "close",
+    "eligible": 47,
+    "universe": 47,
+    "incomplete": false,
+    "deployment": "scheduled",
+    "recommended": [
+      {
+        "ticker": "MG.TO",
+        "selected": true,
+        "consensus_percentile": 0.950355,
+        "component_scores": {
+          "gbm_r": 0.010113,
+          "gbm_rank": 0.538138,
+          "reversal": 0.978723
+        },
+        "component_percentiles": {
+          "gbm_r": 0.957447,
+          "gbm_rank": 0.893617,
+          "reversal": 1.0
+        },
+        "top_five_agreement": 2,
+        "volatility_20d": 0.024078,
+        "return_5d": 0.028474,
+        "sector": "consumer",
+        "rationale": "Selected by the equal-weight average of the three percentile ranks. The numbers are a predicted return, a predicted rank, and a reversal rank, not probabilities."
+      },
+      {
+        "ticker": "CVE.TO",
+        "selected": true,
+        "consensus_percentile": 0.865248,
+        "component_scores": {
+          "gbm_r": 0.007363,
+          "gbm_rank": 0.536228,
+          "reversal": 0.87234
+        },
+        "component_percentiles": {
+          "gbm_r": 0.829787,
+          "gbm_rank": 0.87234,
+          "reversal": 0.893617
+        },
+        "top_five_agreement": 0,
+        "volatility_20d": 0.021104,
+        "return_5d": 0.035068,
+        "sector": "oil_producers",
+        "rationale": "Selected by the equal-weight average of the three percentile ranks. The numbers are a predicted return, a predicted rank, and a reversal rank, not probabilities."
+      },
+      {
+        "ticker": "IMO.TO",
+        "selected": true,
+        "consensus_percentile": 0.843972,
+        "component_scores": {
+          "gbm_r": 0.004393,
+          "gbm_rank": 0.538962,
+          "reversal": 0.957447
+        },
+        "component_percentiles": {
+          "gbm_r": 0.638298,
+          "gbm_rank": 0.914894,
+          "reversal": 0.978723
+        },
+        "top_five_agreement": 2,
+        "volatility_20d": 0.021859,
+        "return_5d": 0.051176,
+        "sector": "oil_producers",
+        "rationale": "Selected by the equal-weight average of the three percentile ranks. The numbers are a predicted return, a predicted rank, and a reversal rank, not probabilities."
+      },
+      {
+        "ticker": "SU.TO",
+        "selected": true,
+        "consensus_percentile": 0.801418,
+        "component_scores": {
+          "gbm_r": 0.005672,
+          "gbm_rank": 0.533541,
+          "reversal": 0.829787
+        },
+        "component_percentiles": {
+          "gbm_r": 0.765957,
+          "gbm_rank": 0.787234,
+          "reversal": 0.851064
+        },
+        "top_five_agreement": 0,
+        "volatility_20d": 0.017308,
+        "return_5d": 0.051493,
+        "sector": "oil_producers",
+        "rationale": "Selected by the equal-weight average of the three percentile ranks. The numbers are a predicted return, a predicted rank, and a reversal rank, not probabilities."
+      },
+      {
+        "ticker": "TFII.TO",
+        "selected": true,
+        "consensus_percentile": 0.780142,
+        "component_scores": {
+          "gbm_r": 0.005036,
+          "gbm_rank": 0.534813,
+          "reversal": 0.787234
+        },
+        "component_percentiles": {
+          "gbm_r": 0.723404,
+          "gbm_rank": 0.808511,
+          "reversal": 0.808511
+        },
+        "top_five_agreement": 0,
+        "volatility_20d": 0.020366,
+        "return_5d": 0.027058,
+        "sector": "industrials_transport",
+        "rationale": "Selected by the equal-weight average of the three percentile ranks. The numbers are a predicted return, a predicted rank, and a reversal rank, not probabilities."
+      }
+    ],
+    "component_picks": {
+      "gbm_r": [
+        "TECK-B.TO",
+        "CSU.TO",
+        "MG.TO",
+        "AEM.TO",
+        "FM.TO"
+      ],
+      "gbm_rank": [
+        "CNQ.TO",
+        "TRP.TO",
+        "PPL.TO",
+        "BAM.TO",
+        "IMO.TO"
+      ],
+      "reversal": [
+        "MG.TO",
+        "IMO.TO",
+        "TECK-B.TO",
+        "CCO.TO",
+        "TOU.TO"
+      ]
+    },
+    "ranking": [
+      {
+        "ticker": "MG.TO",
+        "selected": true,
+        "consensus_percentile": 0.950355,
+        "component_scores": {
+          "gbm_r": 0.010113,
+          "gbm_rank": 0.538138,
+          "reversal": 0.978723
+        },
+        "component_percentiles": {
+          "gbm_r": 0.957447,
+          "gbm_rank": 0.893617,
+          "reversal": 1.0
+        },
+        "top_five_agreement": 2,
+        "volatility_20d": 0.024078,
+        "return_5d": 0.028474,
+        "sector": "consumer",
+        "rationale": "Selected by the equal-weight average of the three percentile ranks. The numbers are a predicted return, a predicted rank, and a reversal rank, not probabilities."
+      },
+      {
+        "ticker": "CVE.TO",
+        "selected": true,
+        "consensus_percentile": 0.865248,
+        "component_scores": {
+          "gbm_r": 0.007363,
+          "gbm_rank": 0.536228,
+          "reversal": 0.87234
+        },
+        "component_percentiles": {
+          "gbm_r": 0.829787,
+          "gbm_rank": 0.87234,
+          "reversal": 0.893617
+        },
+        "top_five_agreement": 0,
+        "volatility_20d": 0.021104,
+        "return_5d": 0.035068,
+        "sector": "oil_producers",
+        "rationale": "Selected by the equal-weight average of the three percentile ranks. The numbers are a predicted return, a predicted rank, and a reversal rank, not probabilities."
+      },
+      {
+        "ticker": "IMO.TO",
+        "selected": true,
+        "consensus_percentile": 0.843972,
+        "component_scores": {
+          "gbm_r": 0.004393,
+          "gbm_rank": 0.538962,
+          "reversal": 0.957447
+        },
+        "component_percentiles": {
+          "gbm_r": 0.638298,
+          "gbm_rank": 0.914894,
+          "reversal": 0.978723
+        },
+        "top_five_agreement": 2,
+        "volatility_20d": 0.021859,
+        "return_5d": 0.051176,
+        "sector": "oil_producers",
+        "rationale": "Selected by the equal-weight average of the three percentile ranks. The numbers are a predicted return, a predicted rank, and a reversal rank, not probabilities."
+      },
+      {
+        "ticker": "SU.TO",
+        "selected": true,
+        "consensus_percentile": 0.801418,
+        "component_scores": {
+          "gbm_r": 0.005672,
+          "gbm_rank": 0.533541,
+          "reversal": 0.829787
+        },
+        "component_percentiles": {
+          "gbm_r": 0.765957,
+          "gbm_rank": 0.787234,
+          "reversal": 0.851064
+        },
+        "top_five_agreement": 0,
+        "volatility_20d": 0.017308,
+        "return_5d": 0.051493,
+        "sector": "oil_producers",
+        "rationale": "Selected by the equal-weight average of the three percentile ranks. The numbers are a predicted return, a predicted rank, and a reversal rank, not probabilities."
+      },
+      {
+        "ticker": "TFII.TO",
+        "selected": true,
+        "consensus_percentile": 0.780142,
+        "component_scores": {
+          "gbm_r": 0.005036,
+          "gbm_rank": 0.534813,
+          "reversal": 0.787234
+        },
+        "component_percentiles": {
+          "gbm_r": 0.723404,
+          "gbm_rank": 0.808511,
+          "reversal": 0.808511
+        },
+        "top_five_agreement": 0,
+        "volatility_20d": 0.020366,
+        "return_5d": 0.027058,
+        "sector": "industrials_transport",
+        "rationale": "Selected by the equal-weight average of the three percentile ranks. The numbers are a predicted return, a predicted rank, and a reversal rank, not probabilities."
+      },
+      {
+        "ticker": "CNQ.TO",
+        "selected": false,
+        "consensus_percentile": 0.751773,
+        "component_scores": {
+          "gbm_r": 0.004705,
+          "gbm_rank": 0.569721,
+          "reversal": 0.553191
+        },
+        "component_percentiles": {
+          "gbm_r": 0.680851,
+          "gbm_rank": 1.0,
+          "reversal": 0.574468
+        },
+        "top_five_agreement": 1,
+        "volatility_20d": 0.017369,
+        "return_5d": 0.053278,
+        "sector": "oil_producers",
+        "rationale": "Scored, and ranked below the fifth name. The numbers are a predicted return, a predicted rank, and a reversal rank, not probabilities."
+      },
+      {
+        "ticker": "FNV.TO",
+        "selected": false,
+        "consensus_percentile": 0.744681,
+        "component_scores": {
+          "gbm_r": 0.006904,
+          "gbm_rank": 0.535204,
+          "reversal": 0.595745
+        },
+        "component_percentiles": {
+          "gbm_r": 0.787234,
+          "gbm_rank": 0.829787,
+          "reversal": 0.617021
+        },
+        "top_five_agreement": 0,
+        "volatility_20d": 0.019815,
+        "return_5d": 0.01288,
+        "sector": "gold_precious",
+        "rationale": "Scored, and ranked below the fifth name. The numbers are a predicted return, a predicted rank, and a reversal rank, not probabilities."
+      },
+      {
+        "ticker": "K.TO",
+        "selected": false,
+        "consensus_percentile": 0.730496,
+        "component_scores": {
+          "gbm_r": 0.008946,
+          "gbm_rank": 0.518329,
+          "reversal": 0.765957
+        },
+        "component_percentiles": {
+          "gbm_r": 0.893617,
+          "gbm_rank": 0.510638,
+          "reversal": 0.787234
+        },
+        "top_five_agreement": 0,
+        "volatility_20d": 0.024537,
+        "return_5d": 0.005614,
+        "sector": "gold_precious",
+        "rationale": "Scored, and ranked below the fifth name. The numbers are a predicted return, a predicted rank, and a reversal rank, not probabilities."
+      },
+      {
+        "ticker": "TECK-B.TO",
+        "selected": false,
+        "consensus_percentile": 0.723404,
+        "component_scores": {
+          "gbm_r": 0.012832,
+          "gbm_rank": 0.504847,
+          "reversal": 0.93617
+        },
+        "component_percentiles": {
+          "gbm_r": 1.0,
+          "gbm_rank": 0.212766,
+          "reversal": 0.957447
+        },
+        "top_five_agreement": 2,
+        "volatility_20d": 0.030386,
+        "return_5d": -0.085291,
+        "sector": "base_metals_other",
+        "rationale": "Scored, and ranked below the fifth name. The numbers are a predicted return, a predicted rank, and a reversal rank, not probabilities."
+      },
+      {
+        "ticker": "ENB.TO",
+        "selected": false,
+        "consensus_percentile": 0.70922,
+        "component_scores": {
+          "gbm_r": 0.004158,
+          "gbm_rank": 0.536157,
+          "reversal": 0.638298
+        },
+        "component_percentiles": {
+          "gbm_r": 0.617021,
+          "gbm_rank": 0.851064,
+          "reversal": 0.659574
+        },
+        "top_five_agreement": 0,
+        "volatility_20d": 0.011358,
+        "return_5d": 0.059256,
+        "sector": "pipelines",
+        "rationale": "Scored, and ranked below the fifth name. The numbers are a predicted return, a predicted rank, and a reversal rank, not probabilities."
+      },
+      {
+        "ticker": "TRP.TO",
+        "selected": false,
+        "consensus_percentile": 0.673759,
+        "component_scores": {
+          "gbm_r": 0.003744,
+          "gbm_rank": 0.549293,
+          "reversal": 0.489362
+        },
+        "component_percentiles": {
+          "gbm_r": 0.531915,
+          "gbm_rank": 0.978723,
+          "reversal": 0.510638
+        },
+        "top_five_agreement": 1,
+        "volatility_20d": 0.014258,
+        "return_5d": 0.060512,
+        "sector": "pipelines",
+        "rationale": "Scored, and ranked below the fifth name. The numbers are a predicted return, a predicted rank, and a reversal rank, not probabilities."
+      },
+      {
+        "ticker": "AEM.TO",
+        "selected": false,
+        "consensus_percentile": 0.666667,
+        "component_scores": {
+          "gbm_r": 0.009703,
+          "gbm_rank": 0.515107,
+          "reversal": 0.574468
+        },
+        "component_percentiles": {
+          "gbm_r": 0.93617,
+          "gbm_rank": 0.468085,
+          "reversal": 0.595745
+        },
+        "top_five_agreement": 1,
+        "volatility_20d": 0.024928,
+        "return_5d": 0.013652,
+        "sector": "gold_precious",
+        "rationale": "Scored, and ranked below the fifth name. The numbers are a predicted return, a predicted rank, and a reversal rank, not probabilities."
+      },
+      {
+        "ticker": "CM.TO",
+        "selected": false,
+        "consensus_percentile": 0.652482,
+        "component_scores": {
+          "gbm_r": 0.004537,
+          "gbm_rank": 0.533331,
+          "reversal": 0.510638
+        },
+        "component_percentiles": {
+          "gbm_r": 0.659574,
+          "gbm_rank": 0.765957,
+          "reversal": 0.531915
+        },
+        "top_five_agreement": 0,
+        "volatility_20d": 0.014215,
+        "return_5d": 0.028897,
+        "sector": "banks",
+        "rationale": "Scored, and ranked below the fifth name. The numbers are a predicted return, a predicted rank, and a reversal rank, not probabilities."
+      },
+      {
+        "ticker": "ABX.TO",
+        "selected": false,
+        "consensus_percentile": 0.631206,
+        "component_scores": {
+          "gbm_r": 0.008877,
+          "gbm_rank": 0.528919,
+          "reversal": 0.319149
+        },
+        "component_percentiles": {
+          "gbm_r": 0.87234,
+          "gbm_rank": 0.680851,
+          "reversal": 0.340426
+        },
+        "top_five_agreement": 0,
+        "volatility_20d": 0.022137,
+        "return_5d": 0.031615,
+        "sector": "gold_precious",
+        "rationale": "Scored, and ranked below the fifth name. The numbers are a predicted return, a predicted rank, and a reversal rank, not probabilities."
+      },
+      {
+        "ticker": "CCO.TO",
+        "selected": false,
+        "consensus_percentile": 0.631206,
+        "component_scores": {
+          "gbm_r": 0.007124,
+          "gbm_rank": 0.502473,
+          "reversal": 0.914894
+        },
+        "component_percentiles": {
+          "gbm_r": 0.808511,
+          "gbm_rank": 0.148936,
+          "reversal": 0.93617
+        },
+        "top_five_agreement": 1,
+        "volatility_20d": 0.021295,
+        "return_5d": -0.007255,
+        "sector": "base_metals_other",
+        "rationale": "Scored, and ranked below the fifth name. The numbers are a predicted return, a predicted rank, and a reversal rank, not probabilities."
+      },
+      {
+        "ticker": "RY.TO",
+        "selected": false,
+        "consensus_percentile": 0.624113,
+        "component_scores": {
+          "gbm_r": 0.003529,
+          "gbm_rank": 0.527492,
+          "reversal": 0.851064
+        },
+        "component_percentiles": {
+          "gbm_r": 0.382979,
+          "gbm_rank": 0.617021,
+          "reversal": 0.87234
+        },
+        "top_five_agreement": 0,
+        "volatility_20d": 0.009406,
+        "return_5d": 0.018318,
+        "sector": "banks",
+        "rationale": "Scored, and ranked below the fifth name. The numbers are a predicted return, a predicted rank, and a reversal rank, not probabilities."
+      },
+      {
+        "ticker": "CP.TO",
+        "selected": false,
+        "consensus_percentile": 0.609929,
+        "component_scores": {
+          "gbm_r": 0.003707,
+          "gbm_rank": 0.527474,
+          "reversal": 0.723404
+        },
+        "component_percentiles": {
+          "gbm_r": 0.489362,
+          "gbm_rank": 0.595745,
+          "reversal": 0.744681
+        },
+        "top_five_agreement": 0,
+        "volatility_20d": 0.012847,
+        "return_5d": 0.052051,
+        "sector": "industrials_transport",
+        "rationale": "Scored, and ranked below the fifth name. The numbers are a predicted return, a predicted rank, and a reversal rank, not probabilities."
+      },
+      {
+        "ticker": "FM.TO",
+        "selected": false,
+        "consensus_percentile": 0.609929,
+        "component_scores": {
+          "gbm_r": 0.008973,
+          "gbm_rank": 0.51411,
+          "reversal": 0.468085
+        },
+        "component_percentiles": {
+          "gbm_r": 0.914894,
+          "gbm_rank": 0.425532,
+          "reversal": 0.489362
+        },
+        "top_five_agreement": 1,
+        "volatility_20d": 0.026443,
+        "return_5d": 0.014785,
+        "sector": "base_metals_other",
+        "rationale": "Scored, and ranked below the fifth name. The numbers are a predicted return, a predicted rank, and a reversal rank, not probabilities."
+      },
+      {
+        "ticker": "CNR.TO",
+        "selected": false,
+        "consensus_percentile": 0.58156,
+        "component_scores": {
+          "gbm_r": 0.00343,
+          "gbm_rank": 0.529863,
+          "reversal": 0.702128
+        },
+        "component_percentiles": {
+          "gbm_r": 0.319149,
+          "gbm_rank": 0.702128,
+          "reversal": 0.723404
+        },
+        "top_five_agreement": 0,
+        "volatility_20d": 0.011349,
+        "return_5d": 0.036976,
+        "sector": "industrials_transport",
+        "rationale": "Scored, and ranked below the fifth name. The numbers are a predicted return, a predicted rank, and a reversal rank, not probabilities."
+      },
+      {
+        "ticker": "ATD.TO",
+        "selected": false,
+        "consensus_percentile": 0.553191,
+        "component_scores": {
+          "gbm_r": 0.003746,
+          "gbm_rank": 0.52997,
+          "reversal": 0.361702
+        },
+        "component_percentiles": {
+          "gbm_r": 0.553191,
+          "gbm_rank": 0.723404,
+          "reversal": 0.382979
+        },
+        "top_five_agreement": 0,
+        "volatility_20d": 0.013446,
+        "return_5d": 0.038796,
+        "sector": "consumer",
+        "rationale": "Scored, and ranked below the fifth name. The numbers are a predicted return, a predicted rank, and a reversal rank, not probabilities."
+      },
+      {
+        "ticker": "BAM.TO",
+        "selected": false,
+        "consensus_percentile": 0.531915,
+        "component_scores": {
+          "gbm_r": 0.004141,
+          "gbm_rank": 0.54305,
+          "reversal": 0.042553
+        },
+        "component_percentiles": {
+          "gbm_r": 0.595745,
+          "gbm_rank": 0.93617,
+          "reversal": 0.06383
+        },
+        "top_five_agreement": 1,
+        "volatility_20d": 0.017953,
+        "return_5d": 0.042748,
+        "sector": "insurers_asset_managers",
+        "rationale": "Scored, and ranked below the fifth name. The numbers are a predicted return, a predicted rank, and a reversal rank, not probabilities."
+      },
+      {
+        "ticker": "BNS.TO",
+        "selected": false,
+        "consensus_percentile": 0.524823,
+        "component_scores": {
+          "gbm_r": 0.004781,
+          "gbm_rank": 0.489782,
+          "reversal": 0.808511
+        },
+        "component_percentiles": {
+          "gbm_r": 0.702128,
+          "gbm_rank": 0.042553,
+          "reversal": 0.829787
+        },
+        "top_five_agreement": 0,
+        "volatility_20d": 0.008395,
+        "return_5d": 0.017454,
+        "sector": "banks",
+        "rationale": "Scored, and ranked below the fifth name. The numbers are a predicted return, a predicted rank, and a reversal rank, not probabilities."
+      },
+      {
+        "ticker": "SHOP.TO",
+        "selected": false,
+        "consensus_percentile": 0.51773,
+        "component_scores": {
+          "gbm_r": 0.003879,
+          "gbm_rank": 0.526946,
+          "reversal": 0.382979
+        },
+        "component_percentiles": {
+          "gbm_r": 0.574468,
+          "gbm_rank": 0.574468,
+          "reversal": 0.404255
+        },
+        "top_five_agreement": 0,
+        "volatility_20d": 0.030618,
+        "return_5d": 0.073739,
+        "sector": "tech",
+        "rationale": "Scored, and ranked below the fifth name. The numbers are a predicted return, a predicted rank, and a reversal rank, not probabilities."
+      },
+      {
+        "ticker": "PPL.TO",
+        "selected": false,
+        "consensus_percentile": 0.510638,
+        "component_scores": {
+          "gbm_r": 0.003312,
+          "gbm_rank": 0.543737,
+          "reversal": 0.297872
+        },
+        "component_percentiles": {
+          "gbm_r": 0.255319,
+          "gbm_rank": 0.957447,
+          "reversal": 0.319149
+        },
+        "top_five_agreement": 1,
+        "volatility_20d": 0.013865,
+        "return_5d": 0.049366,
+        "sector": "pipelines",
+        "rationale": "Scored, and ranked below the fifth name. The numbers are a predicted return, a predicted rank, and a reversal rank, not probabilities."
+      },
+      {
+        "ticker": "WPM.TO",
+        "selected": false,
+        "consensus_percentile": 0.510638,
+        "component_scores": {
+          "gbm_r": 0.007749,
+          "gbm_rank": 0.525857,
+          "reversal": 0.106383
+        },
+        "component_percentiles": {
+          "gbm_r": 0.851064,
+          "gbm_rank": 0.553191,
+          "reversal": 0.12766
+        },
+        "top_five_agreement": 0,
+        "volatility_20d": 0.024355,
+        "return_5d": 0.013069,
+        "sector": "gold_precious",
+        "rationale": "Scored, and ranked below the fifth name. The numbers are a predicted return, a predicted rank, and a reversal rank, not probabilities."
+      },
+      {
+        "ticker": "CSU.TO",
+        "selected": false,
+        "consensus_percentile": 0.489362,
+        "component_scores": {
+          "gbm_r": 0.011184,
+          "gbm_rank": 0.51101,
+          "reversal": 0.085106
+        },
+        "component_percentiles": {
+          "gbm_r": 0.978723,
+          "gbm_rank": 0.382979,
+          "reversal": 0.106383
+        },
+        "top_five_agreement": 1,
+        "volatility_20d": 0.020525,
+        "return_5d": 0.002545,
+        "sector": "tech",
+        "rationale": "Scored, and ranked below the fifth name. The numbers are a predicted return, a predicted rank, and a reversal rank, not probabilities."
+      },
+      {
+        "ticker": "BMO.TO",
+        "selected": false,
+        "consensus_percentile": 0.475177,
+        "component_scores": {
+          "gbm_r": 0.005313,
+          "gbm_rank": 0.507963,
+          "reversal": 0.404255
+        },
+        "component_percentiles": {
+          "gbm_r": 0.744681,
+          "gbm_rank": 0.255319,
+          "reversal": 0.425532
+        },
+        "top_five_agreement": 0,
+        "volatility_20d": 0.01456,
+        "return_5d": 0.016255,
+        "sector": "banks",
+        "rationale": "Scored, and ranked below the fifth name. The numbers are a predicted return, a predicted rank, and a reversal rank, not probabilities."
+      },
+      {
+        "ticker": "TD.TO",
+        "selected": false,
+        "consensus_percentile": 0.468085,
+        "component_scores": {
+          "gbm_r": 0.0033,
+          "gbm_rank": 0.527651,
+          "reversal": 0.531915
+        },
+        "component_percentiles": {
+          "gbm_r": 0.212766,
+          "gbm_rank": 0.638298,
+          "reversal": 0.553191
+        },
+        "top_five_agreement": 0,
+        "volatility_20d": 0.012515,
+        "return_5d": 0.019688,
+        "sector": "banks",
+        "rationale": "Scored, and ranked below the fifth name. The numbers are a predicted return, a predicted rank, and a reversal rank, not probabilities."
+      },
+      {
+        "ticker": "EMA.TO",
+        "selected": false,
+        "consensus_percentile": 0.432624,
+        "component_scores": {
+          "gbm_r": 0.002843,
+          "gbm_rank": 0.51585,
+          "reversal": 0.659574
+        },
+        "component_percentiles": {
+          "gbm_r": 0.12766,
+          "gbm_rank": 0.489362,
+          "reversal": 0.680851
+        },
+        "top_five_agreement": 0,
+        "volatility_20d": 0.008272,
+        "return_5d": 0.019669,
+        "sector": "utilities",
+        "rationale": "Scored, and ranked below the fifth name. The numbers are a predicted return, a predicted rank, and a reversal rank, not probabilities."
+      },
+      {
+        "ticker": "MFC.TO",
+        "selected": false,
+        "consensus_percentile": 0.432624,
+        "component_scores": {
+          "gbm_r": 0.003373,
+          "gbm_rank": 0.532816,
+          "reversal": 0.234043
+        },
+        "component_percentiles": {
+          "gbm_r": 0.297872,
+          "gbm_rank": 0.744681,
+          "reversal": 0.255319
+        },
+        "top_five_agreement": 0,
+        "volatility_20d": 0.012715,
+        "return_5d": 0.027419,
+        "sector": "insurers_asset_managers",
+        "rationale": "Scored, and ranked below the fifth name. The numbers are a predicted return, a predicted rank, and a reversal rank, not probabilities."
+      },
+      {
+        "ticker": "T.TO",
+        "selected": false,
+        "consensus_percentile": 0.41844,
+        "component_scores": {
+          "gbm_r": 0.003724,
+          "gbm_rank": 0.514246,
+          "reversal": 0.276596
+        },
+        "component_percentiles": {
+          "gbm_r": 0.510638,
+          "gbm_rank": 0.446809,
+          "reversal": 0.297872
+        },
+        "top_five_agreement": 0,
+        "volatility_20d": 0.014901,
+        "return_5d": 0.039597,
+        "sector": "telecom",
+        "rationale": "Scored, and ranked below the fifth name. The numbers are a predicted return, a predicted rank, and a reversal rank, not probabilities."
+      },
+      {
+        "ticker": "NA.TO",
+        "selected": false,
+        "consensus_percentile": 0.411348,
+        "component_scores": {
+          "gbm_r": 0.003583,
+          "gbm_rank": 0.509983,
+          "reversal": 0.425532
+        },
+        "component_percentiles": {
+          "gbm_r": 0.446809,
+          "gbm_rank": 0.340426,
+          "reversal": 0.446809
+        },
+        "top_five_agreement": 0,
+        "volatility_20d": 0.010859,
+        "return_5d": 0.020558,
+        "sector": "banks",
+        "rationale": "Scored, and ranked below the fifth name. The numbers are a predicted return, a predicted rank, and a reversal rank, not probabilities."
+      },
+      {
+        "ticker": "FTS.TO",
+        "selected": false,
+        "consensus_percentile": 0.397163,
+        "component_scores": {
+          "gbm_r": 0.002865,
+          "gbm_rank": 0.513131,
+          "reversal": 0.617021
+        },
+        "component_percentiles": {
+          "gbm_r": 0.148936,
+          "gbm_rank": 0.404255,
+          "reversal": 0.638298
+        },
+        "top_five_agreement": 0,
+        "volatility_20d": 0.006144,
+        "return_5d": 0.020961,
+        "sector": "utilities",
+        "rationale": "Scored, and ranked below the fifth name. The numbers are a predicted return, a predicted rank, and a reversal rank, not probabilities."
+      },
+      {
+        "ticker": "IFC.TO",
+        "selected": false,
+        "consensus_percentile": 0.397163,
+        "component_scores": {
+          "gbm_r": 0.003048,
+          "gbm_rank": 0.519285,
+          "reversal": 0.446809
+        },
+        "component_percentiles": {
+          "gbm_r": 0.191489,
+          "gbm_rank": 0.531915,
+          "reversal": 0.468085
+        },
+        "top_five_agreement": 0,
+        "volatility_20d": 0.007059,
+        "return_5d": 0.029311,
+        "sector": "insurers_asset_managers",
+        "rationale": "Scored, and ranked below the fifth name. The numbers are a predicted return, a predicted rank, and a reversal rank, not probabilities."
+      },
+      {
+        "ticker": "TOU.TO",
+        "selected": false,
+        "consensus_percentile": 0.397163,
+        "component_scores": {
+          "gbm_r": 0.002493,
+          "gbm_rank": 0.503933,
+          "reversal": 0.893617
+        },
+        "component_percentiles": {
+          "gbm_r": 0.085106,
+          "gbm_rank": 0.191489,
+          "reversal": 0.914894
+        },
+        "top_five_agreement": 1,
+        "volatility_20d": 0.013636,
+        "return_5d": 0.039615,
+        "sector": "oil_producers",
+        "rationale": "Scored, and ranked below the fifth name. The numbers are a predicted return, a predicted rank, and a reversal rank, not probabilities."
+      },
+      {
+        "ticker": "H.TO",
+        "selected": false,
+        "consensus_percentile": 0.382979,
+        "component_scores": {
+          "gbm_r": 0.002266,
+          "gbm_rank": 0.50964,
+          "reversal": 0.744681
+        },
+        "component_percentiles": {
+          "gbm_r": 0.06383,
+          "gbm_rank": 0.319149,
+          "reversal": 0.765957
+        },
+        "top_five_agreement": 0,
+        "volatility_20d": 0.009479,
+        "return_5d": 0.019873,
+        "sector": "utilities",
+        "rationale": "Scored, and ranked below the fifth name. The numbers are a predicted return, a predicted rank, and a reversal rank, not probabilities."
+      },
+      {
+        "ticker": "DOL.TO",
+        "selected": false,
+        "consensus_percentile": 0.29078,
+        "component_scores": {
+          "gbm_r": 0.003582,
+          "gbm_rank": 0.508873,
+          "reversal": 0.148936
+        },
+        "component_percentiles": {
+          "gbm_r": 0.425532,
+          "gbm_rank": 0.276596,
+          "reversal": 0.170213
+        },
+        "top_five_agreement": 0,
+        "volatility_20d": 0.011525,
+        "return_5d": 0.022258,
+        "sector": "consumer",
+        "rationale": "Scored, and ranked below the fifth name. The numbers are a predicted return, a predicted rank, and a reversal rank, not probabilities."
+      },
+      {
+        "ticker": "NTR.TO",
+        "selected": false,
+        "consensus_percentile": 0.29078,
+        "component_scores": {
+          "gbm_r": 0.002621,
+          "gbm_rank": 0.496024,
+          "reversal": 0.680851
+        },
+        "component_percentiles": {
+          "gbm_r": 0.106383,
+          "gbm_rank": 0.06383,
+          "reversal": 0.702128
+        },
+        "top_five_agreement": 0,
+        "volatility_20d": 0.01354,
+        "return_5d": 0.031729,
+        "sector": "base_metals_other",
+        "rationale": "Scored, and ranked below the fifth name. The numbers are a predicted return, a predicted rank, and a reversal rank, not probabilities."
+      },
+      {
+        "ticker": "BN.TO",
+        "selected": false,
+        "consensus_percentile": 0.283688,
+        "component_scores": {
+          "gbm_r": 0.002963,
+          "gbm_rank": 0.52851,
+          "reversal": 0.0
+        },
+        "component_percentiles": {
+          "gbm_r": 0.170213,
+          "gbm_rank": 0.659574,
+          "reversal": 0.021277
+        },
+        "top_five_agreement": 0,
+        "volatility_20d": 0.018134,
+        "return_5d": 0.038592,
+        "sector": "insurers_asset_managers",
+        "rationale": "Scored, and ranked below the fifth name. The numbers are a predicted return, a predicted rank, and a reversal rank, not probabilities."
+      },
+      {
+        "ticker": "QSR.TO",
+        "selected": false,
+        "consensus_percentile": 0.283688,
+        "component_scores": {
+          "gbm_r": 0.003543,
+          "gbm_rank": 0.507956,
+          "reversal": 0.191489
+        },
+        "component_percentiles": {
+          "gbm_r": 0.404255,
+          "gbm_rank": 0.234043,
+          "reversal": 0.212766
+        },
+        "top_five_agreement": 0,
+        "volatility_20d": 0.012812,
+        "return_5d": 0.038452,
+        "sector": "consumer",
+        "rationale": "Scored, and ranked below the fifth name. The numbers are a predicted return, a predicted rank, and a reversal rank, not probabilities."
+      },
+      {
+        "ticker": "SLF.TO",
+        "selected": false,
+        "consensus_percentile": 0.283688,
+        "component_scores": {
+          "gbm_r": 0.00332,
+          "gbm_rank": 0.509007,
+          "reversal": 0.255319
+        },
+        "component_percentiles": {
+          "gbm_r": 0.276596,
+          "gbm_rank": 0.297872,
+          "reversal": 0.276596
+        },
+        "top_five_agreement": 0,
+        "volatility_20d": 0.008512,
+        "return_5d": 0.019021,
+        "sector": "insurers_asset_managers",
+        "rationale": "Scored, and ranked below the fifth name. The numbers are a predicted return, a predicted rank, and a reversal rank, not probabilities."
+      },
+      {
+        "ticker": "GIB-A.TO",
+        "selected": false,
+        "consensus_percentile": 0.248227,
+        "component_scores": {
+          "gbm_r": 0.003456,
+          "gbm_rank": 0.51012,
+          "reversal": 0.021277
+        },
+        "component_percentiles": {
+          "gbm_r": 0.340426,
+          "gbm_rank": 0.361702,
+          "reversal": 0.042553
+        },
+        "top_five_agreement": 0,
+        "volatility_20d": 0.009363,
+        "return_5d": 0.030176,
+        "sector": "tech",
+        "rationale": "Scored, and ranked below the fifth name. The numbers are a predicted return, a predicted rank, and a reversal rank, not probabilities."
+      },
+      {
+        "ticker": "L.TO",
+        "selected": false,
+        "consensus_percentile": 0.241135,
+        "component_scores": {
+          "gbm_r": 0.003653,
+          "gbm_rank": 0.502993,
+          "reversal": 0.06383
+        },
+        "component_percentiles": {
+          "gbm_r": 0.468085,
+          "gbm_rank": 0.170213,
+          "reversal": 0.085106
+        },
+        "top_five_agreement": 0,
+        "volatility_20d": 0.010245,
+        "return_5d": 0.046107,
+        "sector": "consumer",
+        "rationale": "Scored, and ranked below the fifth name. The numbers are a predicted return, a predicted rank, and a reversal rank, not probabilities."
+      },
+      {
+        "ticker": "WCN.TO",
+        "selected": false,
+        "consensus_percentile": 0.241135,
+        "component_scores": {
+          "gbm_r": 0.003508,
+          "gbm_rank": 0.500485,
+          "reversal": 0.212766
+        },
+        "component_percentiles": {
+          "gbm_r": 0.361702,
+          "gbm_rank": 0.12766,
+          "reversal": 0.234043
+        },
+        "top_five_agreement": 0,
+        "volatility_20d": 0.009816,
+        "return_5d": 0.024173,
+        "sector": "industrials_transport",
+        "rationale": "Scored, and ranked below the fifth name. The numbers are a predicted return, a predicted rank, and a reversal rank, not probabilities."
+      },
+      {
+        "ticker": "POW.TO",
+        "selected": false,
+        "consensus_percentile": 0.163121,
+        "component_scores": {
+          "gbm_r": 0.003301,
+          "gbm_rank": 0.49931,
+          "reversal": 0.12766
+        },
+        "component_percentiles": {
+          "gbm_r": 0.234043,
+          "gbm_rank": 0.106383,
+          "reversal": 0.148936
+        },
+        "top_five_agreement": 0,
+        "volatility_20d": 0.011389,
+        "return_5d": 0.025029,
+        "sector": "insurers_asset_managers",
+        "rationale": "Scored, and ranked below the fifth name. The numbers are a predicted return, a predicted rank, and a reversal rank, not probabilities."
+      },
+      {
+        "ticker": "BCE.TO",
+        "selected": false,
+        "consensus_percentile": 0.141844,
+        "component_scores": {
+          "gbm_r": 0.00199,
+          "gbm_rank": 0.486731,
+          "reversal": 0.340426
+        },
+        "component_percentiles": {
+          "gbm_r": 0.042553,
+          "gbm_rank": 0.021277,
+          "reversal": 0.361702
+        },
+        "top_five_agreement": 0,
+        "volatility_20d": 0.008199,
+        "return_5d": 0.015157,
+        "sector": "telecom",
+        "rationale": "Scored, and ranked below the fifth name. The numbers are a predicted return, a predicted rank, and a reversal rank, not probabilities."
+      },
+      {
+        "ticker": "RCI-B.TO",
+        "selected": false,
+        "consensus_percentile": 0.099291,
+        "component_scores": {
+          "gbm_r": 0.001835,
+          "gbm_rank": 0.498145,
+          "reversal": 0.170213
+        },
+        "component_percentiles": {
+          "gbm_r": 0.021277,
+          "gbm_rank": 0.085106,
+          "reversal": 0.191489
+        },
+        "top_five_agreement": 0,
+        "volatility_20d": 0.011894,
+        "return_5d": 0.057165,
+        "sector": "telecom",
+        "rationale": "Scored, and ranked below the fifth name. The numbers are a predicted return, a predicted rank, and a reversal rank, not probabilities."
+      }
+    ],
+    "score_note": {
+      "gbm_r": "predicted return, not a probability",
+      "gbm_rank": "predicted cross-sectional rank, not a probability",
+      "reversal": "reversal rank, not a probability",
+      "consensus_percentile": "average of three percentile ranks, not a probability"
+    },
+    "sha256": "d08fd7b0a6af0890ff7060b4bf19ff9c269809671cfa6e3845910c34b8cde2a0"
   }
 ]
