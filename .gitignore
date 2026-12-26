@@ -17,5 +17,7 @@ reports/*
 !reports/gdelt_state.json
 !reports/forecasts/
 !reports/replay/
+# Yahoo data: it may not be shared, so it lives in a private repo (README, "The frozen prices")
+research/prices/
 recommendations/cache/
 recommendations/adaptive/cache/

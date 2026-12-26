@@ -24,6 +24,12 @@ WHAT FREEZING DOES
     Freezing is refused if the price coverage check fails, and refused if a
     manifest already exists. To re-freeze, delete research/MANIFEST.json in a
     visible commit and say why.
+
+WHERE THE FILES ARE
+    Only the manifest is in this public repo. The prices are Yahoo's, and Yahoo
+    does not allow passing them on, so git ignores research/prices/ and the files
+    are kept in a private repo (README, "The frozen prices"). The checksums prove
+    that the files put there are the ones the results came from.
 """
 
 from __future__ import annotations
@@ -42,6 +48,9 @@ from .config import ROOT
 PRICES_DIR = ROOT / "research" / "prices"
 MANIFEST = ROOT / "research" / "MANIFEST.json"
 REQUESTS = ROOT / "config" / "requests.json"
+NOT_HERE = ("The frozen research prices are not in research/prices. They are Yahoo data, so this public "
+            "repo holds only their checksums. README, \"The frozen prices\", says where they go, "
+            "and how to use your own download instead.")
 
 
 class FreezeError(RuntimeError):
@@ -135,10 +144,12 @@ def verify(settings: dict | None = None) -> dict:
         raise FreezeError("No research/MANIFEST.json: the research prices are not frozen yet.")
     m = json.loads(MANIFEST.read_text())
     files = m["files"]
+    on_disk = {p.name for p in PRICES_DIR.glob("*.csv")} if PRICES_DIR.exists() else set()
+    if not on_disk:
+        raise FreezeError(NOT_HERE)
     problems = []
     if set_hash(files, m["holdout_start"], m["universe_sha256"]) != m["manifest_sha256"]:
         problems.append("the manifest itself was edited (its set checksum does not match)")
-    on_disk = {p.name for p in PRICES_DIR.glob("*.csv")} if PRICES_DIR.exists() else set()
     for name in sorted(on_disk - set(files)):
         problems.append(f"{name}: not in the manifest (added after the freeze)")
     for name, rec in files.items():

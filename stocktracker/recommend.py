@@ -616,7 +616,10 @@ def load_default_bars():
 def fit_frozen(manifest_sha: str | None = None) -> dict:
     """Fit on development rows only. Live bars are never part of this frame."""
     from . import features, freeze
-    bars, market, manifest = freeze.load()
+    try:
+        bars, market, manifest = freeze.load()
+    except freeze.FreezeError as exc:
+        raise RecommendError(str(exc)) from exc
     labelled = training_frame(
         features.build_dataset(bars, market, cost=COST, hold_days=HOLD_DAYS, peers=features.load_peers()),
         manifest["holdout_start"], HOLD_DAYS)

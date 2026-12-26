@@ -13,8 +13,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from stocktracker import audit, cli, coverage, data, evaluate, features, freeze, model, repro, synthetic
+from stocktracker import adaptive, audit, cli, coverage, data, evaluate, features, freeze, model, recommend, repro, synthetic
 from stocktracker import config as cfg
+from stocktracker.config import ROOT
 
 TODAY = pd.Timestamp("2024-06-17")
 
@@ -143,6 +144,32 @@ def test_freeze_detects_any_tampering(world):
     freeze.MANIFEST.write_text(json.dumps(m))
     with pytest.raises(freeze.FreezeError, match="edited"):
         freeze.verify(world["settings"])
+
+
+def test_without_the_price_files_research_stops_and_says_why(world):
+    freeze.freeze(world["settings"], today=TODAY)
+    for p in freeze.PRICES_DIR.glob("*.csv"):
+        p.unlink()
+    assert freeze.exists()  # the manifest alone must not count as having the prices
+    with pytest.raises(freeze.FreezeError, match="not in research/prices"):
+        freeze.verify(world["settings"])
+    with pytest.raises(SystemExit, match="not in research/prices"):  # and never fall back to live prices
+        cli.Project(world["settings"], research=True)
+    with pytest.raises(recommend.RecommendError, match="not in research/prices"):  # run() records this one
+        recommend.fit_frozen()
+    with pytest.raises(adaptive.AdaptiveError, match="not in research/prices"):
+        adaptive.fit_shadow()
+
+
+def test_the_prices_stay_out_of_this_repo():
+    tracked = subprocess.run(["git", "ls-files", "research"], cwd=ROOT, capture_output=True, text=True).stdout.split()
+    assert not [f for f in tracked if f.startswith("research/prices")]
+    assert "research/prices/" in (ROOT / ".gitignore").read_text().splitlines()
+    text = (ROOT / ".github" / "workflows" / "update.yml").read_text()
+    assert "python -m stocktracker freeze --if-requested" not in text  # it would write prices and then lose them
+    for command in ("compare", "echo", "audit", "repro"):
+        step = text[:text.index(f"python -m stocktracker {command}")].rsplit("- name:", 1)[1]
+        assert "steps.prices.outcome == 'success'" in step, command
 
 
 def test_freeze_refuses_bad_coverage_a_second_freeze_and_a_moved_holdout(world):

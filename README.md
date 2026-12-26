@@ -56,7 +56,7 @@ Each under three trading styles (`config/settings.json`):
 - **Costs on every trade.** 0.10% round trip by default.
 - **Locked holdout.** Everything from **2025-12-01** is hidden from tuning and tested exactly once (`final-test`).
 - **ECHO experiment.** Does predicting a trade's return (or rank) instead of yes/no help, and do industry-peer features help? Four comparisons against the plain `gbm`, rules fixed in `PLAN.md` before any result; run with `python -m stocktracker echo`. Research only: no live trading unless one passes. The backtest chart can show the ECHO models too (tick box above it); their lines come from the always-pick-the-top test, so compare them with `gbm (never skips)`.
-- **Frozen research prices.** Yahoo's adjusted prices change slightly on every download, which moved backtest totals between identical runs. Research reads `research/prices/` instead, with a SHA-256 checksum per file in `research/MANIFEST.json`; the holdout is not in those files. `coverage` checks both price caches for truncated or broken history, `audit` checks every entry, exit and embargo date, and `repro` measures how much seeds and tiny price changes move the results. Rules in `PLAN.md`.
+- **Frozen research prices.** Yahoo's adjusted prices change slightly on every download, which moved backtest totals between identical runs. Research reads one fixed copy instead, with a SHA-256 checksum per file in `research/MANIFEST.json` ([where the copy is](#the-frozen-prices)); the holdout is not in those files. `coverage` checks both price caches for truncated or broken history, `audit` checks every entry, exit and embargo date, and `repro` measures how much seeds and tiny price changes move the results. Rules in `PLAN.md`.
 - **Live paper trading.** Every model's picks are logged before the next open and scored afterwards, in `paper/<style>.csv`. The site shows each day's result next to XIU and the AI funds (AIEQ, ARTI.TO) bought and sold at the same times ("same days", no costs).
 - **Sanity tests.** On pure random data nothing wins; on data with a planted pattern the models find it.
 
@@ -82,6 +82,26 @@ python -m stocktracker build-site    # writes site/index.html
 python -m stocktracker final-test    # the locked holdout. Once. Seriously.
 python -m pytest -q
 ```
+
+`compare` and the other research commands need the frozen prices. See the next section.
+
+## The frozen prices
+
+The research runs on 48 files of daily prices from Yahoo Finance. Yahoo doesn't allow passing its data on, so they are not in this repo. `research/MANIFEST.json` is: it lists every file with its checksum, so anyone who has the files can prove they are the same ones.
+
+**Without the files**, use your own download: delete `research/MANIFEST.json` in your copy, then run `fetch` and `compare`. Your totals will differ a little from the published ones, because Yahoo's adjusted prices change slightly on every download.
+
+**Setup for the daily job** (once, by the owner):
+
+1. Make a **private** repo called `Stock-tracker-data`, and upload the 48 CSV files to its top level.
+2. Make a [fine-grained access token](https://github.com/settings/personal-access-tokens/new) for that one repo, with **Contents: Read-only**.
+3. In this repo, open Settings > Secrets and variables > Actions, and save the token as `RESEARCH_PRICES_TOKEN`.
+
+If the token is missing or has expired, the run says so and skips the leaderboard, ECHO, audit and experiments. No new recommendation card or ECHO Adaptive pick can be made either, and on a day when a card is due the run fails and the site isn't updated. The daily paper trading carries on and its logs are saved.
+
+**On your own computer**, put the 48 files in `research/prices/` (git ignores that folder) and check them with `python -m stocktracker freeze --check`.
+
+**To freeze again**, delete `research/MANIFEST.json` in a visible commit that says why. Then run `fetch`, `coverage` and `freeze` on your own computer, copy the new files to the private repo, and commit the new manifest.
 
 ## Layout
 
