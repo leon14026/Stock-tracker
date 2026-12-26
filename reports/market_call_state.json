@@ -75,7 +75,8 @@
   "https://www.bnnbloomberg.ca/arc/outboundfeeds/sitemap-video-by-day/2026-12-23/",
   "https://www.bnnbloomberg.ca/arc/outboundfeeds/sitemap-video-by-day/2026-12-24/"
  ],
- "status": "ok",
+ "status": "error",
  "last_ok": "2026-12-25T02:41+00:00",
- "message": ""
+ "message": "<urlopen error [Errno 104] Connection reset by peer>",
+ "last_error": "2026-12-26T02:30+00:00"
 }
