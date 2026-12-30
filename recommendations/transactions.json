@@ -296,5 +296,102 @@
     "equity": 102184.08384861841,
     "cash": -1.4551915228366852e-11,
     "id": "c3c15744dbd3d1c1"
+  },
+  {
+    "account": "consensus",
+    "kind": "skipped_overlap",
+    "signal": "2026-12-24",
+    "entry": "2026-12-29",
+    "filled": [],
+    "unfilled": [],
+    "id": "5700839ec84194ca"
+  },
+  {
+    "account": "gbm_r",
+    "kind": "skipped_overlap",
+    "signal": "2026-12-24",
+    "entry": "2026-12-29",
+    "filled": [],
+    "unfilled": [],
+    "id": "dc9f09487db8ec4c"
+  },
+  {
+    "account": "gbm_rank",
+    "kind": "skipped_overlap",
+    "signal": "2026-12-24",
+    "entry": "2026-12-29",
+    "filled": [],
+    "unfilled": [],
+    "id": "fdbae46b3c0d2802"
+  },
+  {
+    "account": "reversal",
+    "kind": "skipped_overlap",
+    "signal": "2026-12-24",
+    "entry": "2026-12-29",
+    "filled": [],
+    "unfilled": [],
+    "id": "face93d1c35271a7"
+  },
+  {
+    "account": "XIU_matched",
+    "kind": "skipped",
+    "signal": "2026-12-24",
+    "entry": "2026-12-29",
+    "id": "48cadbbc4294e007"
+  },
+  {
+    "account": "consensus",
+    "kind": "mark",
+    "signal": "2026-12-29",
+    "date": "2026-12-29",
+    "equity": 101330.54287053643,
+    "cash": 101330.54287053643,
+    "id": "c35ff7e8eaf31557"
+  },
+  {
+    "account": "gbm_r",
+    "kind": "mark",
+    "signal": "2026-12-29",
+    "date": "2026-12-29",
+    "equity": 100300.79211706932,
+    "cash": 100300.79211706932,
+    "id": "84b690b3c9e88a3f"
+  },
+  {
+    "account": "gbm_rank",
+    "kind": "mark",
+    "signal": "2026-12-29",
+    "date": "2026-12-29",
+    "equity": 102481.73352946652,
+    "cash": 102481.73352946652,
+    "id": "56e2075aa925379d"
+  },
+  {
+    "account": "reversal",
+    "kind": "mark",
+    "signal": "2026-12-29",
+    "date": "2026-12-29",
+    "equity": 101347.7439668668,
+    "cash": 101347.7439668668,
+    "id": "3cbc31055a981eca"
+  },
+  {
+    "account": "XIU",
+    "kind": "mark",
+    "signal": "2026-12-29",
+    "date": "2026-12-29",
+    "equity": 102395.2018320118,
+    "cash": -1.4551915228366852e-11,
+    "id": "d442f177cb777845"
+  },
+  {
+    "account": "XIU_matched",
+    "kind": "mark",
+    "signal": "2026-12-29",
+    "date": "2026-12-29",
+    "equity": 102395.2018320118,
+    "cash": 102395.2018320118,
+    "id": "601bbac681a011ec"
   }
 ]

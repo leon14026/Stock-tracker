@@ -7,10 +7,10 @@
     "consensus": {
       "role": "ECHO consensus",
       "capital": 100000.0,
-      "cash": 0.0,
-      "equity": 102069.18497695964,
-      "drawdown": 0.0,
-      "open_positions": 5,
+      "cash": 101330.54287053643,
+      "equity": 101330.54287053643,
+      "drawdown": -0.007236680753255231,
+      "open_positions": 0,
       "equity_curve": [
         {
           "date": "2026-12-21",
@@ -31,16 +31,21 @@
           "date": "2026-12-24",
           "equity": 102069.18497695964,
           "drawdown": 0.0
+        },
+        {
+          "date": "2026-12-29",
+          "equity": 101330.54287053643,
+          "drawdown": -0.007236680753255231
         }
       ]
     },
     "gbm_r": {
       "role": "ECHO-R",
       "capital": 100000.0,
-      "cash": 0.0,
-      "equity": 100651.87562811152,
-      "drawdown": 0.0,
-      "open_positions": 5,
+      "cash": 100300.79211706932,
+      "equity": 100300.79211706932,
+      "drawdown": -0.003488097055830197,
+      "open_positions": 0,
       "equity_curve": [
         {
           "date": "2026-12-21",
@@ -61,16 +66,21 @@
           "date": "2026-12-24",
           "equity": 100651.87562811152,
           "drawdown": 0.0
+        },
+        {
+          "date": "2026-12-29",
+          "equity": 100300.79211706932,
+          "drawdown": -0.003488097055830197
         }
       ]
     },
     "gbm_rank": {
       "role": "ECHO-Rank",
       "capital": 100000.0,
-      "cash": 0.0,
-      "equity": 102067.32738018931,
+      "cash": 102481.73352946652,
+      "equity": 102481.73352946652,
       "drawdown": 0.0,
-      "open_positions": 5,
+      "open_positions": 0,
       "equity_curve": [
         {
           "date": "2026-12-21",
@@ -91,16 +101,21 @@
           "date": "2026-12-24",
           "equity": 102067.32738018931,
           "drawdown": 0.0
+        },
+        {
+          "date": "2026-12-29",
+          "equity": 102481.73352946652,
+          "drawdown": 0.0
         }
       ]
     },
     "reversal": {
       "role": "reversal",
       "capital": 100000.0,
-      "cash": 0.0,
-      "equity": 103000.19743672076,
-      "drawdown": 0.0,
-      "open_positions": 5,
+      "cash": 101347.7439668668,
+      "equity": 101347.7439668668,
+      "drawdown": -0.016043206818794342,
+      "open_positions": 0,
       "equity_curve": [
         {
           "date": "2026-12-21",
@@ -121,6 +136,11 @@
           "date": "2026-12-24",
           "equity": 103000.19743672076,
           "drawdown": 0.0
+        },
+        {
+          "date": "2026-12-29",
+          "equity": 101347.7439668668,
+          "drawdown": -0.016043206818794342
         }
       ]
     },
@@ -128,7 +148,7 @@
       "role": "XIU buy and hold",
       "capital": 100000.0,
       "cash": -1.4551915228366852e-11,
-      "equity": 102184.08384861841,
+      "equity": 102395.2018320118,
       "drawdown": 0.0,
       "open_positions": 1,
       "equity_curve": [
@@ -150,6 +170,11 @@
         {
           "date": "2026-12-24",
           "equity": 102184.08384861841,
+          "drawdown": 0.0
+        },
+        {
+          "date": "2026-12-29",
+          "equity": 102395.2018320118,
           "drawdown": 0.0
         }
       ]
@@ -157,10 +182,10 @@
     "XIU_matched": {
       "role": "XIU matched timing",
       "capital": 100000.0,
-      "cash": -1.4551915228366852e-11,
-      "equity": 102184.08384861841,
+      "cash": 102395.2018320118,
+      "equity": 102395.2018320118,
       "drawdown": 0.0,
-      "open_positions": 1,
+      "open_positions": 0,
       "equity_curve": [
         {
           "date": "2026-12-21",
@@ -180,6 +205,11 @@
         {
           "date": "2026-12-24",
           "equity": 102184.08384861841,
+          "drawdown": 0.0
+        },
+        {
+          "date": "2026-12-29",
+          "equity": 102395.2018320118,
           "drawdown": 0.0
         }
       ]

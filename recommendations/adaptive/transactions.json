@@ -143,5 +143,48 @@
     "equity": 102184.08384861841,
     "cash": -1.4551915228366852e-11,
     "id": "c3c15744dbd3d1c1"
+  },
+  {
+    "account": "adaptive",
+    "kind": "skipped_overlap",
+    "signal": "2026-12-24",
+    "entry": "2026-12-29",
+    "filled": [],
+    "unfilled": [],
+    "id": "dd59690d878c1ed2"
+  },
+  {
+    "account": "XIU_matched",
+    "kind": "skipped",
+    "signal": "2026-12-24",
+    "entry": "2026-12-29",
+    "id": "48cadbbc4294e007"
+  },
+  {
+    "account": "adaptive",
+    "kind": "mark",
+    "signal": "2026-12-29",
+    "date": "2026-12-29",
+    "equity": 100261.17613626325,
+    "cash": 100261.17613626325,
+    "id": "35a9c6fb132523a3"
+  },
+  {
+    "account": "XIU",
+    "kind": "mark",
+    "signal": "2026-12-29",
+    "date": "2026-12-29",
+    "equity": 102395.2018320118,
+    "cash": -1.4551915228366852e-11,
+    "id": "d442f177cb777845"
+  },
+  {
+    "account": "XIU_matched",
+    "kind": "mark",
+    "signal": "2026-12-29",
+    "date": "2026-12-29",
+    "equity": 102395.2018320118,
+    "cash": 102395.2018320118,
+    "id": "601bbac681a011ec"
   }
 ]
