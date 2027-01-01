@@ -143,11 +143,19 @@
 "globenewswire": "ok: 246 releases",
 "newswire": "ok: 131 releases"
 }
+},
+"2026-12-31": {
+"new": 0,
+"ok": true,
+"sources": {
+"globenewswire": "ok: 178 releases",
+"newswire": "ok: 158 releases"
+}
 }
 },
 "first_day": "2026-12-10",
-"last_day": "2026-12-30",
-"last_run": "2026-12-31T02:54",
+"last_day": "2026-12-31",
+"last_run": "2027-01-01T03:01",
 "requests_last_run": 6,
 "status": "ok"
 }

@@ -79,10 +79,11 @@
   "https://www.bnnbloomberg.ca/arc/outboundfeeds/sitemap-video-by-day/2026-12-25/",
   "https://www.bnnbloomberg.ca/arc/outboundfeeds/sitemap-video-by-day/2026-12-28/",
   "https://www.bnnbloomberg.ca/arc/outboundfeeds/sitemap-video-by-day/2026-12-29/",
-  "https://www.bnnbloomberg.ca/arc/outboundfeeds/sitemap-video-by-day/2026-12-30/"
+  "https://www.bnnbloomberg.ca/arc/outboundfeeds/sitemap-video-by-day/2026-12-30/",
+  "https://www.bnnbloomberg.ca/arc/outboundfeeds/sitemap-video-by-day/2026-12-31/"
  ],
  "status": "ok",
- "last_ok": "2026-12-31T02:54+00:00",
+ "last_ok": "2027-01-01T03:00+00:00",
  "message": "",
  "last_error": "2026-12-26T02:30+00:00"
 }
