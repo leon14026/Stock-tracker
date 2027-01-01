@@ -255,6 +255,11 @@ download by about 1e-7: weekly-swing gbm moved from +168.8% to +226.1%, rf from
 the cached pretrained forecasts did not move. That is the sensitivity the
 experiments below put a size on.
 
+**Where the frozen files are (2026-12-26).** They were in this public repo until
+now. Yahoo doesn't allow passing its data on, so they moved to a private repo that
+the daily job reads. The manifest and its checksums stay here and did not change,
+so every result still points at the same prices. Setup: README, "The frozen prices".
+
 **Finding 2, price drift (handled by the freeze).** Yahoo re-computes adjusted
 prices on every download and the last digits change. Frozen prices stop that for
 research. Live paper trading keeps using fresh prices.
@@ -267,9 +272,9 @@ Steps, in order (each stops the next one if it fails):
    non-positive prices, a start later than expected (truncated; real new
    listings are listed in the config), more than 1% of market days missing or
    more than 3 in a row (against the XIU trading calendar), a one-day move over
-   60% (unadjusted split), a last row older than 6 days. Failures skip freeze,
+   60% (unadjusted split), a last row older than 6 days. Failures skip
    leaderboard, ECHO and the experiments; paper trading carries on.
-2. **Freeze** (`config/requests.json`: freeze = "requested"). Writes
+2. **Freeze** (`python -m stocktracker freeze`, by hand since 2026-12-26). Writes
    `research/prices/<T>.csv` cut before 2025-12-01 (the holdout is not in the
    files) and `research/MANIFEST.json` with a SHA-256 checksum per file, row
    counts, first and last dates, the universe checksum and one checksum for the

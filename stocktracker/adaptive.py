@@ -854,7 +854,10 @@ def publish_shadow(directory: Path, history: list, fitted: dict, bars: dict, mar
 def fit_shadow(cache_dir: Path | None = None) -> tuple[dict, dict]:
     """One fit on the latest 504 frozen sessions. Live bars are not in this frame."""
     from . import freeze
-    bars, market, manifest = freeze.load()
+    try:
+        bars, market, manifest = freeze.load()
+    except freeze.FreezeError as exc:
+        raise AdaptiveError(str(exc)) from exc
     labelled = recommend.training_frame(
         features.build_dataset(bars, market, cost=recommend.COST, hold_days=recommend.HOLD_DAYS,
                                peers=features.load_peers()),

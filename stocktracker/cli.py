@@ -122,6 +122,13 @@ def cmd_coverage(a):
 
 def cmd_freeze(a):
     s = cfg.load()
+    if getattr(a, "check", False):
+        try:
+            m = freeze.verify(s)
+        except freeze.FreezeError as e:
+            raise SystemExit(str(e))
+        print(f"All {len(m['files'])} frozen files match the manifest ({m['manifest_sha256'][:12]}).")
+        return
     if a.if_requested:
         state = freeze.request_state("freeze")
         if state != "requested":
@@ -139,6 +146,8 @@ def cmd_freeze(a):
           f"set checksum {m['manifest_sha256']}")
     freeze.verify(s)
     print("Verified: every checksum matches, no holdout rows.")
+    print("Git ignores research/prices here. Copy the files to your private prices repo now, "
+          "then commit research/MANIFEST.json.")
     if a.if_requested:
         freeze.mark_done("freeze", m["manifest_sha256"][:12])
     _step_summary(f"### Research prices frozen\n{len(m['files'])} files, last date {m['last_date_included']}, "
@@ -500,6 +509,7 @@ def main(argv=None):
 
     fz = sub.add_parser("freeze", help="freeze the research prices with checksums (needs coverage OK)")
     fz.add_argument("--if-requested", action="store_true", help="only when config/requests.json asks for it")
+    fz.add_argument("--check", action="store_true", help="only check the files in research/prices against the manifest")
     fz.set_defaults(fn=cmd_freeze)
 
     au = sub.add_parser("audit", help="entry/exit timing, embargo and overlapping-position audit")
